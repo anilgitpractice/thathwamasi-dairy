@@ -225,10 +225,9 @@ let S = def();
 let V = 'home', PV = 'home';
 let sess = new Date().getHours() >= 12 ? 'e' : 'm';
 let DT = null, EI = null, EF = 0, CF = 0, BK = 'f', P1 = '', P2 = '';
-let BKS = [], DTS = [], PM = 'd', PREL = '';
+let BKS = [], DTS = [], PREL = '';
 let autoSaveTimer = null, toastTimer = null, jt = null;
 let sellTypeOv = {};
-let confirmDayDel = '';
 let confirmResetAll = 0;
 let fSearch = '', cSearch = '', cCat = 'all';
 
@@ -426,7 +425,6 @@ function tgl(id) {
 
 function setSess(s) { sess = s; render(); }
 function go(v) {
-  confirmDayDel = '';
   confirmResetAll = 0;
   if (v !== V) {
     if (['detail', 'editrec', 'editf', 'editc'].includes(v)) PV = V;
@@ -456,20 +454,6 @@ function er(i) { EI = i; PV = V; go('editrec'); }
 function nextF() { let m = 0; S.farmers.forEach(x => { m = Math.max(m, nm(x.id) || 0); }); return 'F' + pad(m + 1); }
 function nextC() { let m = 0; S.customers.forEach(x => { m = Math.max(m, nm(x.cid) || 0); }); return 'C' + pad(m + 1); }
 
-function deleteDayRecords(dayStr) {
-  if (confirmDayDel !== dayStr) {
-    confirmDayDel = dayStr;
-    render();
-    return;
-  }
-  const before = S.log.length;
-  S.log = S.log.filter(r => r.d !== dayStr);
-  confirmDayDel = '';
-  save();
-  toast(`Deleted ${before - S.log.length} records for ${dayStr}`);
-  render();
-}
-
 function line(r) {
   if (r.t === 'buy') {
     const p = fa(r.f) || { name: '?', phone: '' };
@@ -482,9 +466,6 @@ function line(r) {
   }
   if (r.t === 'bulk') {
     return `<b>${esc(bt())}</b> (bulk)<div class="m">${f(r.l)} L × ₹${r.r} = ${rs(r.l * r.r)} · ${r.d} · ${SN[r.s]}</div>`;
-  }
-  if (r.t === 'exp') {
-    return `<b>${esc(r.n)}</b><div class="m">Expense ${rs(r.a)} · ${r.d}</div>`;
   }
   const cc = creamCalc(r);
   return `<b>Cream / butter</b><div class="m">Cream ${f(r.cw)} kg (₹${cc.crR}) · Small ${f(r.sm)} L (₹${cc.smR}) · Butter ${f(r.bp)} kg (₹${cc.bpR})</div><div class="m"><span class="ok">Recv: ${rs(cc.income)}</span> · <span class="no">Pay: ${rs(cc.payable)}</span> · Net: <b>${rs(cc.net)}</b> · ${r.d} · ${SN[r.s]}</div>`;
@@ -724,11 +705,6 @@ function delC() {
 function setRates() {
   S.rr = num('rr') || S.rr; S.sr = num('sr') || S.sr; save(); toast('Rates saved'); render();
 }
-function addX() {
-  const n = $('en').value.trim(), a = num('ea');
-  if (!n || !(a > 0)) return;
-  add({ t: 'exp', n, a }); toast('Expense saved'); render();
-}
 function saveRec() {
   const r = S.log.find(x => x.i === EI); if (!r) return;
   if (r.t === 'buy' || r.t === 'sell' || r.t === 'bulk') {
@@ -738,7 +714,6 @@ function saveRec() {
     r.l = l; r.r = p;
   }
   if (r.t === 'cream') { r.cw = num('ecw') || 0; r.sm = num('esm') || 0; r.bp = num('ebp') || 0; }
-  if (r.t === 'exp') { const a = num('ea2'); if (!(a > 0)) return; r.a = a; r.n = $('en2').value.trim() || r.n; }
   r.d = $('ed').value || r.d; r.s = $('es').value; save(); toast('Changes saved'); go(PV);
 }
 
@@ -857,20 +832,6 @@ function shareBillCard(name, l, amt, period, typeLbl, paid) {
   }
 }
 
-function pl() {
-  const key = PM === 'd' ? 10 : PM === 'm' ? 7 : 4;
-  const pre = PM === 'd' ? D().slice(0, 7) : PM === 'm' ? D().slice(0, 4) : '';
-  const g = {};
-  S.log.forEach(r => {
-    if (r.d.indexOf(pre) !== 0) return;
-    const k = r.d.slice(0, key), x = g[k] = g[k] || { s: 0, c: 0, e: 0 };
-    if (r.t === 'sell' || r.t === 'bulk') x.s += r.l * r.r;
-    else if (r.t === 'buy') x.c += r.l * r.r;
-    else if (r.t === 'cream') { const cc = creamCalc(r); x.s += cc.income; x.c += cc.payable; }
-    else if (r.t === 'exp') x.e += r.a;
-  });
-  return g;
-}
 function openDet(t) { DT = t; PV = V; if (!P1) sp('m'); go('detail'); }
 function opD(ix) { openDet({ k: 'f', id: S.farmers[ix].id }); }
 function opC(i) { openDet({ k: 'c', id: i }); }
@@ -929,7 +890,6 @@ function expCSV(filterSess) {
     else if (r.t === 'sell') { const c = ca(r.c) || { n: r.name || 'One-time', cid: '' }; csv += `${r.d},${SN[r.s]},Sell,"${c.cid ? '#' + c.cid + ' ' : ''}${c.n}",${TN[r.y || 'r']},${r.l},${r.r},${(r.l * r.r).toFixed(2)}\n`; }
     else if (r.t === 'bulk') { csv += `${r.d},${SN[r.s]},Bulk,"${bt()}",,${r.l},${r.r},${(r.l * r.r).toFixed(2)}\n`; }
     else if (r.t === 'cream') { const cc = creamCalc(r); csv += `${r.d},${SN[r.s]},Cream/Butter,"C:${r.cw}kg SM:${r.sm}L B:${r.bp}kg",,,${cc.net.toFixed(2)}\n`; }
-    else if (r.t === 'exp') { csv += `${r.d},${SN[r.s]},Expense,"${r.n}",,,,${r.a}\n`; }
     else if (r.t === 'skip') { const c = ca(r.c) || { n: '?', cid: '' }; csv += `${r.d},${SN[r.s]},NoMilk,"${c.cid ? '#' + c.cid + ' ' : ''}${c.n}",,,0,0\n`; }
   });
   try {
@@ -960,7 +920,7 @@ function render() {
     home: 'Thathwamasi Dairy', buy: 'Buy Milk', sell: 'Sell Milk', bulk: 'Bulk Sell',
     cream: 'Cream & Butter', route: 'Delivery Route', daysum: 'Day Summary',
     farmers: 'Farmers', editf: 'Edit Farmer', customers: 'Customers', editc: 'Edit Customer',
-    bills: 'Bills & Payments', profit: 'Profit & Expenses', today: 'Today Summary',
+    bills: 'Bills & Payments', today: 'Today Summary',
     more: 'More Options', detail: 'Full Report', editrec: 'Edit Entry', req: 'Required Milk'
   };
   $('hdrTitle').textContent = titles[V] || 'Thathwamasi Dairy';
@@ -968,7 +928,7 @@ function render() {
   ['home', 'farmers', 'customers', 'bills', 'more'].forEach(n => {
     const el = $('n_' + n);
     if (!el) return;
-    el.className = (V === n || (n === 'farmers' && V === 'editf') || (n === 'customers' && V === 'editc') || (n === 'more' && ['buy', 'sell', 'route', 'bulk', 'cream', 'profit', 'today', 'daysum'].includes(V))) ? 'on' : '';
+    el.className = (V === n || (n === 'farmers' && V === 'editf') || (n === 'customers' && V === 'editc') || (n === 'more' && ['buy', 'sell', 'route', 'bulk', 'cream', 'today', 'daysum'].includes(V))) ? 'on' : '';
   });
 
   let o = '';
@@ -1053,8 +1013,7 @@ function render() {
     </button>
 
     <div class="row">
-      <button onclick="go('route')">🗺 Route</button>
-      <button onclick="go('profit')">📈 Profit</button>
+      <button onclick="go('route')">🗺 Route Order</button>
     </div>
 
     <div class="card ${S.lb === td() ? 'ok-b' : 'warn-b'}" style="padding:11px 12px">
@@ -1372,32 +1331,14 @@ function render() {
     <div class="card">${rows || '<div class="m">No records in this period.</div>'}</div>`;
   }
 
-  if (V === 'profit') {
-    const g = pl(), ks = Object.keys(g).sort().reverse(), TT = { s: 0, c: 0, e: 0 };
-    ks.forEach(k => { TT.s += g[k].s; TT.c += g[k].c; TT.e += g[k].e; });
-    const pf = x => x.s - x.c - x.e, cl = n => n < 0 ? 'no' : 'ok';
-    const pt = PM === 'd' ? 'Days of ' + D().slice(0, 7) : PM === 'm' ? 'Months of ' + D().slice(0, 4) : 'All years';
-    o += `<div class="card"><div class="row"><button class="${PM === 'd' ? 'on' : ''}" onclick="PM='d';render()">Daily</button><button class="${PM === 'm' ? 'on' : ''}" onclick="PM='m';render()">Monthly</button><button class="${PM === 'y' ? 'on' : ''}" onclick="PM='y';render()">Yearly</button></div><div class="m">${pt}</div></div>
-    <div class="card"><div class="m">${pf(TT) < 0 ? 'Loss' : 'Net Profit'}</div><div class="big ${cl(pf(TT))}">${rs(Math.abs(pf(TT)))}</div><div class="m">Sales ${rs(TT.s)} − Cost ${rs(TT.c)} − Expenses ${rs(TT.e)}</div></div>
-    <div class="card"><table><tr><th>${PM === 'd' ? 'Day' : PM === 'm' ? 'Month' : 'Year'}</th><th>Sales</th><th>Cost</th><th>Exp</th><th>Profit</th>${PM === 'd' ? '<th>Del</th>' : ''}</tr>${ks.map(k => {
-      const x = g[k];
-      const isConf = confirmDayDel === k;
-      const delCell = PM === 'd'
-        ? `<td><button class="x" style="padding:3px 7px;font-size:11.5px;${isConf ? 'background:var(--bad);color:#fff' : ''}" onclick="deleteDayRecords('${k}')">${isConf ? 'Sure?' : '✕'}</button></td>`
-        : '';
-      return `<tr><td>${k.slice(PM === 'd' ? 5 : 0)}</td><td>${rs(x.s)}</td><td>${rs(x.c)}</td><td>${rs(x.e)}</td><td class="${cl(pf(x))}"><b>${rs(pf(x))}</b></td>${delCell}</tr>`;
-    }).join('')}</table>${ks.length ? '' : '<div class="m">No records yet.</div>'}</div>
-    <div class="card"><h2>Expenses · ${D()}</h2><div class="row"><input id="en" placeholder="Diesel, labour, ice, rent..."><input id="ea" type="number" inputmode="decimal" placeholder="₹" style="flex:none;width:96px"></div><button class="p" onclick="addX()">Save Expense</button><div style="height:8px"></div>${list(R('exp'))}</div>`;
-  }
-
   if (V === 'today') {
     const col = s => {
       const B = R('buy', s), A = R('sell', s).concat(R('bulk', s)), C = R('cream', s);
       return { b: su(B, 'l'), pay: am(B), n: s ? reqBy(s).tot : (reqBy('m').tot + reqBy('e').tot), s: su(A, 'l'), sv: am(A), cw: su(C, 'cw'), sm: su(C, 'sm'), bk: su(C, 'bp') };
     };
-    const m = col('m'), e = col('e'), d = col(), ex = su(R('exp'), 'a'), np = d.sv - d.pay - ex;
+    const m = col('m'), e = col('e'), d = col();
     const rw = (t, k, fn) => `<tr><td>${t}</td><td>${fn(m[k])}</td><td>${fn(e[k])}</td><td><b>${fn(d[k])}</b></td></tr>`;
-    o += `<div class="card"><h2>Business Summary · ${D()}</h2><table><tr><th></th><th>Morn</th><th>Eve</th><th>Day</th></tr>${rw('Collected L', 'b', f)}${rw('Required L', 'n', f)}${rw('Sold L', 's', f)}${rw('Pay farmers', 'pay', rs)}${rw('Sales ₹', 'sv', rs)}${rw('Cream kg', 'cw', f)}${rw('Small milk L', 'sm', f)}${rw('Butter kg', 'bk', f)}</table><div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--bd);display:flex;justify-content:space-between"><b>${np < 0 ? 'Net Loss' : 'Net Profit'}</b><b class="${np < 0 ? 'no' : 'ok'}">${rs(Math.abs(np))}</b></div></div>
+    o += `<div class="card"><h2>Business Summary · ${D()}</h2><table><tr><th></th><th>Morn</th><th>Eve</th><th>Day</th></tr>${rw('Collected L', 'b', f)}${rw('Required L', 'n', f)}${rw('Sold L', 's', f)}${rw('Pay farmers', 'pay', rs)}${rw('Sales ₹', 'sv', rs)}${rw('Cream kg', 'cw', f)}${rw('Small milk L', 'sm', f)}${rw('Butter kg', 'bk', f)}</table></div>
     <div class="card"><h2>Backup &amp; Export</h2><div class="row"><button class="p" onclick="bkp()">WhatsApp Backup</button><button onclick="expCSV()">Full Day CSV</button></div><div class="row"><button onclick="expCSV('m')">Morning CSV</button><button onclick="expCSV('e')">Evening CSV</button></div><div class="row"><button onclick="bk()">Show JSON</button><button onclick="rst()">Restore JSON</button></div><textarea id="bt" placeholder="Paste backup JSON here to restore..."></textarea></div>
     <div class="card bad-b"><h2>Clear / Reset Data</h2><div class="m" style="margin-bottom:8px">Remove restored or test data from this device and reset to clean seed records.</div><button class="d" onclick="clearRestoredOrAll()">${confirmResetAll ? 'Tap again to confirm clear & reset' : 'Clear Restored / Reset Data'}</button></div>`;
   }
@@ -1410,7 +1351,6 @@ function render() {
       <button class="more-item" onclick="go('daysum')"><span class="mi">📋</span><b>Day Summary</b><span>Export CSV / PDF</span></button>
       <button class="more-item" onclick="go('bulk')"><span class="mi">🚚</span><b>Bulk Sell</b><span>B001 · ₹${S.brate}/L</span></button>
       <button class="more-item" onclick="go('cream')"><span class="mi">🧈</span><b>Cream &amp; Butter</b><span>Rates &amp; settlement</span></button>
-      <button class="more-item" onclick="go('profit')"><span class="mi">📈</span><b>Profit &amp; Exp</b><span>Daily / Monthly / Yearly</span></button>
       <button class="more-item" onclick="go('today')"><span class="mi">💾</span><b>Backup &amp; CSV</b><span>Export / Restore / Reset</span></button>
     </div>`;
   }
@@ -1439,7 +1379,6 @@ function render() {
     if (r.t === 'buy' || r.t === 'sell' || r.t === 'bulk') fs = `<div class="row">${field('el', 'Litres', r.l, '0.1')}${field('er', 'Rate ₹/L', r.r)}</div>`;
     if (r.t === 'buy') fs = `<label>Farmer number</label><input id="ef" value="${esc(r.f)}" style="margin-bottom:8px">` + fs;
     if (r.t === 'cream') fs = field('ecw', 'Cream kg', r.cw, '0.01') + field('esm', 'Small milk L', r.sm, '0.1') + field('ebp', 'Butter kg', r.bp, '0.1');
-    if (r.t === 'exp') fs = `<label>Note</label><input id="en2" value="${esc(r.n)}" style="margin-bottom:8px">` + field('ea2', 'Amount ₹', r.a);
     o += `<div class="card"><h2>Edit Entry</h2>${line(r)}<div class="row" style="margin-top:8px"><div><label>Date</label><input type="date" id="ed" value="${r.d}"></div><div><label>Session</label><select id="es"><option value="m"${r.s === 'm' ? ' selected' : ''}>Morning</option><option value="e"${r.s === 'e' ? ' selected' : ''}>Evening</option></select></div></div>${fs}<button class="p" onclick="saveRec()">Save Changes</button></div>`;
   }
 
