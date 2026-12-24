@@ -597,25 +597,26 @@ function selectOdCustomer(cid) {
   setTimeout(() => { const fEl = $('odForm'); if (fEl) fEl.style.display = 'block'; }, 0);
 }
 function addOnDemand() {
-  if (odMode === 'butter') {
-    const kg = num('od_bw');
-    const bpR = num('od_br') >= 0 ? num('od_br') : S.butterRate;
-    if (!(kg > 0)) { toast('Enter butter kg', true); return; }
-    S.butterRate = bpR;
-    add({ t: 'cream', cw: 0, sm: 0, bp: kg, crR: S.creamRate, smR: S.smMilkRate, bpR });
-    toast(`Butter saved: ${f(kg)} kg @ ₹${bpR}/kg`);
-    render();
-    return;
-  }
   const nmIn = ($('od_n')?.value || '').trim();
-  const l = num('od_l');
-  const t = $('od_t')?.value || 'r';
-  if (!(l > 0)) { toast('Enter litres', true); return; }
   let cId = 0, name = nmIn || 'Walk-in Customer';
   if (odSelCid) {
     const c = ca(odSelCid);
     if (c) { cId = c.i; name = c.n; }
   }
+  if (odMode === 'butter') {
+    const kg = num('od_bw');
+    const bpR = num('od_br') >= 0 ? num('od_br') : S.butterRate;
+    if (!(kg > 0)) { toast('Enter butter kg', true); return; }
+    S.butterRate = bpR;
+    add({ t: 'cream', cw: 0, sm: 0, bp: kg, c: cId, name, od: 1, crR: S.creamRate, smR: S.smMilkRate, bpR });
+    odSelCid = 0; odSearch = '';
+    toast(`Butter saved: ${name} (${f(kg)} kg @ ₹${bpR}/kg)`);
+    render();
+    return;
+  }
+  const l = num('od_l');
+  const t = $('od_t')?.value || 'r';
+  if (!(l > 0)) { toast('Enter litres', true); return; }
   const rate = t === 's' ? S.sr : S.rr;
   add({ t: 'sell', c: cId, name, l, r: rate, y: t, od: 1 });
   odSelCid = 0; odSearch = '';
@@ -1143,6 +1144,15 @@ function render() {
     const odCard = `<div class="card">
       <h2 style="margin-bottom:6px"><span>+ On-Demand / Extra Milk / Butter</span><button class="x sq" style="font-size:12px" onclick="tgl('odForm')">Open</button></h2>
       <div id="odForm" style="display:none;margin-top:8px">
+        <div class="fld">
+          <label>Search Customer (ID / Name / Mobile)</label>
+          <input id="odSearchIn" placeholder="Type C001, name or mobile..." value="${esc(odSearch)}" oninput="odSearch=this.value;odSelCid=0;render();setTimeout(()=>{const f=$('odForm');if(f)f.style.display='block';const e=$('odSearchIn');if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length);}},0)">
+          ${odMatches.length && !odSelCid ? `<div style="margin-top:4px;border:1px solid var(--bd);border-radius:10px;background:var(--card2);overflow:hidden">${odMatches.map(c => `<button style="border:0;border-bottom:1px solid var(--bd);border-radius:0;text-align:left;padding:8px 10px;font-size:13px" onclick="selectOdCustomer(${c.i})">${c.cid ? '#' + esc(c.cid) + ' ' : ''}${esc(c.n)} <span class="m">(${esc(c.phone || '-')})</span></button>`).join('')}</div>` : ''}
+        </div>
+        <div class="fld">
+          <label>Customer / Walk-in Name</label>
+          <input id="od_n" placeholder="Walk-in name" value="${odSelCid ? esc(ca(odSelCid)?.n || '') : ''}">
+        </div>
         <div class="row" style="margin-bottom:8px">
           <button class="${odMode === 'milk' ? 'on' : ''}" onclick="odMode='milk';render();setTimeout(()=>{const e=$('odForm');if(e)e.style.display='block';},0)">Milk</button>
           <button class="${odMode === 'butter' ? 'on' : ''}" onclick="odMode='butter';render();setTimeout(()=>{const e=$('odForm');if(e)e.style.display='block';},0)">Butter</button>
@@ -1158,22 +1168,14 @@ function render() {
             <button class="p" onclick="addOnDemand()">Save Butter</button>
           </div>
         ` : `
-          <div class="fld">
-            <label>Search Customer (ID / Name / Mobile)</label>
-            <input id="odSearchIn" placeholder="Type C001, name or mobile..." value="${esc(odSearch)}" oninput="odSearch=this.value;odSelCid=0;render();setTimeout(()=>{const f=$('odForm');if(f)f.style.display='block';const e=$('odSearchIn');if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length);}},0)">
-            ${odMatches.length && !odSelCid ? `<div style="margin-top:4px;border:1px solid var(--bd);border-radius:10px;background:var(--card2);overflow:hidden">${odMatches.map(c => `<button style="border:0;border-bottom:1px solid var(--bd);border-radius:0;text-align:left;padding:8px 10px;font-size:13px" onclick="selectOdCustomer(${c.i})">${c.cid ? '#' + esc(c.cid) + ' ' : ''}${esc(c.n)} <span class="m">(${esc(c.phone || '-')})</span></button>`).join('')}</div>` : ''}
-          </div>
           <div class="row">
-            <div class="fld" style="margin:0"><label>Walk-in Name (if not selected)</label><input id="od_n" placeholder="Walk-in name" value="${odSelCid ? esc(ca(odSelCid)?.n || '') : ''}"></div>
             <div class="fld" style="margin:0"><label>Litres / Qty</label><input id="od_l" type="number" inputmode="decimal" step="0.25" value="0.5"></div>
+            <div class="fld" style="margin:0"><label>Type</label><select id="od_t"><option value="r">Regular (₹${S.rr}/L)</option><option value="s">Special (₹${S.sr}/L)</option></select></div>
           </div>
           <div class="row" style="margin-top:6px">
             <button onclick="$('od_l').value=0.5">½ L</button>
             <button onclick="$('od_l').value=1">1 L</button>
-          </div>
-          <div class="row" style="margin-top:6px">
-            <select id="od_t"><option value="r">Regular (₹${S.rr}/L)</option><option value="s">Special (₹${S.sr}/L)</option></select>
-            <button class="p" onclick="addOnDemand()">Save Sale</button>
+            <button class="p" onclick="addOnDemand()">Save Milk</button>
           </div>
         `}
       </div>
