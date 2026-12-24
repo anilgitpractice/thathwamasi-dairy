@@ -95,12 +95,6 @@ button.sq{width:auto;padding:6px 10px;color:var(--tx)}
 .pill{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--ac2);color:var(--ac);border:1px solid var(--ac)}
 .pill.s{background:var(--warn-bg);color:var(--warn);border-color:var(--warn-bd)}
 
-/* Filter Chips */
-.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:8px;scrollbar-width:none}
-.chips::-webkit-scrollbar{display:none}
-.chip{width:auto;flex:none;padding:6px 11px;font-size:12px;border-radius:999px;border:1px solid var(--bd);background:var(--card2);color:var(--mut)}
-.chip.on{background:var(--ac2);border-color:var(--ac);color:var(--ac)}
-
 /* Home Top 2x2 Action Grid */
 .act-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
 .act-btn{display:flex;align-items:center;gap:10px;padding:14px 12px;border-radius:15px;border:1px solid var(--bd);background:var(--card);color:var(--tx);text-align:left;box-shadow:var(--shadow)}
@@ -154,12 +148,6 @@ th{color:var(--mut);font-size:11.5px;font-weight:700}
 #toast{position:fixed;left:50%;bottom:calc(var(--nav-h) + env(safe-area-inset-bottom,8px) + 14px);transform:translateX(-50%) translateY(20px);background:var(--ac);color:var(--ac-tx);padding:10px 16px;border-radius:999px;font-weight:700;font-size:13.5px;box-shadow:0 6px 20px rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:all .22s;z-index:100;max-width:92vw;text-align:center}
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 #toast.bad{background:#c62828;color:#fff}
-
-@media print{
-  .topbar,.ctrl-bar,.bnav,#toast,.no-print{display:none!important}
-  body{max-width:100%;padding:0;background:#fff;color:#000}
-  .card{box-shadow:none;border:1px solid #ccc;background:#fff;color:#000}
-}
 </style>
 </head>
 <body>
@@ -190,8 +178,8 @@ th{color:var(--mut);font-size:11.5px;font-weight:700}
 
 <nav class="bnav" aria-label="Primary Navigation">
   <button id="n_home" onclick="go('home')"><span class="ni">🏠</span><span>Home</span></button>
-  <button id="n_farmers" onclick="go('farmers')"><span class="ni">🧑‍🌾</span><span>Farmers</span></button>
-  <button id="n_customers" onclick="go('customers')"><span class="ni">👥</span><span>Customers</span></button>
+  <button id="n_buy" onclick="go('buy')"><span class="ni">🥛</span><span>Buy</span></button>
+  <button id="n_sell" onclick="go('sell')"><span class="ni">🛵</span><span>Sell</span></button>
   <button id="n_bills" onclick="go('bills')"><span class="ni">🧾</span><span>Bills</span></button>
   <button id="n_more" onclick="go('more')"><span class="ni">☰</span><span>More</span></button>
 </nav>
@@ -200,7 +188,8 @@ th{color:var(--mut);font-size:11.5px;font-weight:700}
 
 <script>
 const $ = i => document.getElementById(i);
-const KEY = 'dairy2';
+const IS_DEV = location.pathname.endsWith('test.html') || new URLSearchParams(location.search).get('env') === 'dev';
+const KEY = IS_DEV ? 'dairy2_dev' : 'dairy2';
 const def = () => ({
   farmers: [],
   customers: [],
@@ -212,9 +201,6 @@ const def = () => ({
   rr: 70,
   sr: 80,
   brate: 58,
-  creamRate: 300,
-  smMilkRate: 65,
-  butterRate: 550,
   paid: {},
   lb: '',
   theme: 'dark'
@@ -229,7 +215,6 @@ let autoSaveTimer = null, toastTimer = null, jt = null;
 let sellTypeOv = {};
 let confirmDayDel = '';
 let confirmResetAll = 0;
-let fSearch = '', cSearch = '', cCat = 'all';
 
 function migrateCustomers() {
   let mx = 0;
@@ -252,9 +237,6 @@ function load(j) {
   if (!Array.isArray(S.bb) || !S.bb.length) S.bb = [{ id: 'B001', name: 'Bulk Buyer' }];
   else S.bb = [{ id: 'B001', name: S.bb[0].name || 'Bulk Buyer' }];
   if (!S.brate || S.brate === 50) S.brate = 58;
-  if (S.creamRate === undefined || S.creamRate === null) S.creamRate = 300;
-  if (S.smMilkRate === undefined || S.smMilkRate === null) S.smMilkRate = 65;
-  if (S.butterRate === undefined || S.butterRate === null) S.butterRate = 550;
   migrateCustomers();
   applyTheme(S.theme || 'dark');
 }
@@ -373,21 +355,10 @@ const route = s => (S.rt[s] || []).map(ca).filter(Boolean);
 const su = (a, k) => a.reduce((x, r) => x + (+r[k] || 0), 0);
 const am = a => a.reduce((x, r) => x + r.l * r.r, 0);
 
-/* Cream & Butter finance helper */
-function creamCalc(r) {
-  const crR = r.crR !== undefined ? r.crR : S.creamRate;
-  const smR = r.smR !== undefined ? r.smR : S.smMilkRate;
-  const bpR = r.bpR !== undefined ? r.bpR : S.butterRate;
-  const income = (+r.cw || 0) * crR + (+r.sm || 0) * smR;
-  const payable = (+r.bp || 0) * bpR;
-  return { income, payable, net: income - payable, crR, smR, bpR };
-}
-
-/* Required Milk: excludes ONLY pre-planned pauses (pf/pt). Same-day "No milk" skips are NOT deducted. */
 const reqBy = s => {
   let r = 0, q = 0;
   route(s).forEach(c => {
-    if (paused(c)) return;
+    if (paused(c) || skipped(c, s)) return;
     const l = +c[s] || 0;
     if (ty(c, s) === 's') q += l; else r += l;
   });
@@ -476,9 +447,8 @@ function line(r) {
     return `<b>#${esc(r.f)} ${esc(p.name)}</b> <span class="m">📞 ${esc(p.phone || '-')}</span><div class="m">${f(r.l)} L × ₹${r.r} = ${rs(r.l * r.r)} · ${r.d} · ${SN[r.s]}</div>`;
   }
   if (r.t === 'sell') {
-    const c = ca(r.c) || { n: r.name || 'One-time', cid: r.cid || '' };
-    const tag = r.od ? ' <span class="pill s">On-Demand</span>' : '';
-    return `<b>${c.cid ? '#' + esc(c.cid) + ' ' : ''}${esc(c.n)}</b>${tag}<div class="m">${f(r.l)} L (${TN[r.y || 'r']}) × ₹${r.r} = ${rs(r.l * r.r)} · ${r.d} · ${SN[r.s]}</div>`;
+    const c = ca(r.c) || { n: '?', cid: '' };
+    return `<b>${c.cid ? '#' + esc(c.cid) + ' ' : ''}${esc(c.n)}</b><div class="m">${f(r.l)} L (${TN[r.y || 'r']}) × ₹${r.r} = ${rs(r.l * r.r)} · ${r.d} · ${SN[r.s]}</div>`;
   }
   if (r.t === 'bulk') {
     return `<b>${esc(bt())}</b> (bulk)<div class="m">${f(r.l)} L × ₹${r.r} = ${rs(r.l * r.r)} · ${r.d} · ${SN[r.s]}</div>`;
@@ -486,8 +456,7 @@ function line(r) {
   if (r.t === 'exp') {
     return `<b>${esc(r.n)}</b><div class="m">Expense ${rs(r.a)} · ${r.d}</div>`;
   }
-  const cc = creamCalc(r);
-  return `<b>Cream / butter</b><div class="m">Cream ${f(r.cw)} kg (₹${cc.crR}) · Small ${f(r.sm)} L (₹${cc.smR}) · Butter ${f(r.bp)} kg (₹${cc.bpR})</div><div class="m"><span class="ok">Recv: ${rs(cc.income)}</span> · <span class="no">Pay: ${rs(cc.payable)}</span> · Net: <b>${rs(cc.net)}</b> · ${r.d} · ${SN[r.s]}</div>`;
+  return `<b>Cream / butter</b><div class="m">Cream ${f(r.cw)} kg · Small milk ${f(r.sm)} L · Butter ${f(r.bp)} pkts · ${r.d} · ${SN[r.s]}</div>`;
 }
 const list = a => a.length
   ? a.map(r => `<div class="li"><div style="flex:1">${line(r)}</div><button class="x" onclick="er(${r.i})">✎</button><button class="x" onclick="del(${r.i})">✕</button></div>`).join('')
@@ -577,24 +546,6 @@ function buy(isAuto) {
   }, 20);
 }
 
-/* On-Demand / Walk-in milk sale */
-function addOnDemand() {
-  const sel = $('od_c')?.value || '';
-  const nmIn = ($('od_n')?.value || '').trim();
-  const l = num('od_l');
-  const t = $('od_t')?.value || 'r';
-  if (!(l > 0)) { toast('Enter litres', true); return; }
-  let cId = 0, name = nmIn || 'Walk-in Customer';
-  if (sel) {
-    const c = ca(parseInt(sel, 10));
-    if (c) { cId = c.i; name = c.n; }
-  }
-  const rate = t === 's' ? S.sr : S.rr;
-  add({ t: 'sell', c: cId, name, l, r: rate, y: t, od: 1 });
-  toast(`On-Demand saved: ${name} (${f(l)} L)`);
-  render();
-}
-
 function setSellType(i, t) { sellTypeOv[i + '_' + sess] = t; render(); }
 function curSellType(c, s) { return sellTypeOv[c.i + '_' + s] || ty(c, s); }
 function savePauseInline(i) {
@@ -660,18 +611,10 @@ function bulk() {
   toast('Bulk sale saved: ' + f(l) + ' L');
   render();
 }
-function saveCreamRates() {
-  S.creamRate = num('cr_r') >= 0 ? num('cr_r') : S.creamRate;
-  S.smMilkRate = num('sm_r') >= 0 ? num('sm_r') : S.smMilkRate;
-  S.butterRate = num('bp_r') >= 0 ? num('bp_r') : S.butterRate;
-  save();
-  toast('Cream & Butter rates updated');
-  render();
-}
 function cream() {
   const a = num('cw') || 0, b = num('sm') || 0, c = num('bk') || 0;
   if (!a && !b && !c) return;
-  add({ t: 'cream', cw: a, sm: b, bp: c, crR: S.creamRate, smR: S.smMilkRate, bpR: S.butterRate });
+  add({ t: 'cream', cw: a, sm: b, bp: c });
   toast('Cream & Butter saved');
   render();
 }
@@ -760,8 +703,8 @@ function bills() {
     });
   } else {
     a.filter(r => r.t === 'sell' || r.t === 'bulk').forEach(r => {
-      const cObj = r.t === 'sell' ? (ca(r.c) || { n: r.name || 'One-time', cid: '' }) : null;
-      const k = r.t === 'sell' ? (r.c ? 'c' + r.c : 'od_' + (r.name || 'walkin')) : 'bB001';
+      const cObj = r.t === 'sell' ? (ca(r.c) || { n: '?', cid: '' }) : null;
+      const k = r.t === 'sell' ? 'c' + r.c : 'bB001';
       g[k] = g[k] || { t: r.t === 'sell' ? { k: 'c', id: r.c } : { k: 'b', id: 'B001' }, n: r.t === 'sell' ? ((cObj.cid ? '#' + cObj.cid + ' ' : '') + cObj.n) : bt() + ' (bulk)', l: 0, a: 0 };
       g[k].l += r.l; g[k].a += r.l * r.r;
     });
@@ -769,103 +712,15 @@ function bills() {
   return g;
 }
 function pd(i) { S.paid[BKS[i]] = !S.paid[BKS[i]]; save(); render(); }
-
 function waShareBill(name, l, amt, period, typeLbl) {
   const msg = `Thathwamasi Dairy\n${typeLbl} Bill (${period})\nParty: ${name}\nTotal Milk: ${f(l)} L\nAmount: ${rs(amt)}`;
-  try { if (navigator.share) { navigator.share({ text: msg }).catch(() => {}); return; } } catch (e) {}
-  try { window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank'); } catch (e) { toast('Share opened'); }
-}
-
-/* Generate sleek PNG Bill Card for mobile-friendly WhatsApp sharing */
-function shareBillCard(name, l, amt, period, typeLbl, paid) {
   try {
-    const cv = document.createElement('canvas');
-    cv.width = 720; cv.height = 460;
-    const ctx = cv.getContext('2d');
-
-    // Background card
-    ctx.fillStyle = '#0e1410';
-    ctx.fillRect(0, 0, cv.width, cv.height);
-    ctx.fillStyle = '#161f19';
-    ctx.strokeStyle = '#4cc58a';
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.roundRect(24, 24, 672, 412, 24);
-    ctx.fill();
-    ctx.stroke();
-
-    // Header
-    ctx.fillStyle = '#4cc58a';
-    ctx.font = 'bold 34px system-ui, sans-serif';
-    ctx.fillText('Thathwamasi Dairy', 56, 86);
-    ctx.fillStyle = '#93a397';
-    ctx.font = '600 22px system-ui, sans-serif';
-    ctx.fillText(`${typeLbl} Bill · ${period}`, 56, 122);
-
-    // Status pill
-    ctx.fillStyle = paid ? '#163022' : '#2a200d';
-    ctx.strokeStyle = paid ? '#4cc58a' : '#f5b942';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.roundRect(510, 56, 150, 44, 22);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = paid ? '#4cc58a' : '#f5b942';
-    ctx.font = 'bold 20px system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(paid ? '✓ PAID' : 'PENDING', 585, 85);
-    ctx.textAlign = 'left';
-
-    // Divider
-    ctx.strokeStyle = '#28362c';
-    ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(56, 148); ctx.lineTo(664, 148); ctx.stroke();
-
-    // Party Name
-    ctx.fillStyle = '#93a397';
-    ctx.font = '600 20px system-ui, sans-serif';
-    ctx.fillText('PARTY', 56, 190);
-    ctx.fillStyle = '#f0f5f1';
-    ctx.font = 'bold 30px system-ui, sans-serif';
-    ctx.fillText(name.slice(0, 32), 56, 228);
-
-    // Metrics
-    ctx.fillStyle = '#93a397';
-    ctx.font = '600 20px system-ui, sans-serif';
-    ctx.fillText('TOTAL MILK', 56, 290);
-    ctx.fillText('TOTAL AMOUNT', 380, 290);
-
-    ctx.fillStyle = '#f0f5f1';
-    ctx.font = 'bold 38px system-ui, sans-serif';
-    ctx.fillText(`${f(l)} L`, 56, 338);
-    ctx.fillStyle = '#4cc58a';
-    ctx.fillText(rs(amt), 380, 338);
-
-    // Footer
-    ctx.fillStyle = '#93a397';
-    ctx.font = '500 18px system-ui, sans-serif';
-    ctx.fillText('Thank you for your business! · Generated by Thathwamasi Dairy PWA', 56, 404);
-
-    cv.toBlob(async blob => {
-      if (!blob) return;
-      const file = new File([blob], `bill_${name.replace(/\W+/g, '_')}.png`, { type: 'image/png' });
-      try {
-        if (navigator.canShare && navigator.canShare({ files: [file] })) {
-          await navigator.share({ files: [file], title: `${typeLbl} Bill - ${name}` });
-          return;
-        }
-      } catch (e) {}
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = file.name;
-      a.click();
-      toast('Bill Card image downloaded!');
-    }, 'image/png');
-  } catch (e) {
-    waShareBill(name, l, amt, period, typeLbl);
-  }
+    if (navigator.share) { navigator.share({ text: msg }).catch(() => {}); return; }
+  } catch (e) {}
+  try {
+    window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank');
+  } catch (e) { toast('Share opened'); }
 }
-
 function pl() {
   const key = PM === 'd' ? 10 : PM === 'm' ? 7 : 4;
   const pre = PM === 'd' ? D().slice(0, 7) : PM === 'm' ? D().slice(0, 4) : '';
@@ -875,7 +730,6 @@ function pl() {
     const k = r.d.slice(0, key), x = g[k] = g[k] || { s: 0, c: 0, e: 0 };
     if (r.t === 'sell' || r.t === 'bulk') x.s += r.l * r.r;
     else if (r.t === 'buy') x.c += r.l * r.r;
-    else if (r.t === 'cream') { const cc = creamCalc(r); x.s += cc.income; x.c += cc.payable; }
     else if (r.t === 'exp') x.e += r.a;
   });
   return g;
@@ -925,28 +779,20 @@ function clearRestoredOrAll() {
   toast('Cleared restored/local data & reset to clean seed');
   render();
 }
-
-function expCSV(filterSess) {
-  const day = D();
-  const rows = filterSess
-    ? S.log.filter(r => r.d === day && r.s === filterSess)
-    : S.log.filter(r => r.d === day);
-  const label = filterSess ? `${day}_${SN[filterSess]}` : `${day}_FullDay`;
-  let csv = 'Date,Session,Type,Party,MilkType,Qty,Rate,Amount\n';
-  rows.forEach(r => {
-    if (r.t === 'buy') { const p = fa(r.f) || { name: '?' }; csv += `${r.d},${SN[r.s]},Buy,"#${r.f} ${p.name}",,${r.l},${r.r},${(r.l * r.r).toFixed(2)}\n`; }
-    else if (r.t === 'sell') { const c = ca(r.c) || { n: r.name || 'One-time', cid: '' }; csv += `${r.d},${SN[r.s]},Sell,"${c.cid ? '#' + c.cid + ' ' : ''}${c.n}",${TN[r.y || 'r']},${r.l},${r.r},${(r.l * r.r).toFixed(2)}\n`; }
-    else if (r.t === 'bulk') { csv += `${r.d},${SN[r.s]},Bulk,"${bt()}",,${r.l},${r.r},${(r.l * r.r).toFixed(2)}\n`; }
-    else if (r.t === 'cream') { const cc = creamCalc(r); csv += `${r.d},${SN[r.s]},Cream/Butter,"C:${r.cw}kg SM:${r.sm}L B:${r.bp}kg",,,${cc.net.toFixed(2)}\n`; }
-    else if (r.t === 'exp') { csv += `${r.d},${SN[r.s]},Expense,"${r.n}",,,,${r.a}\n`; }
-    else if (r.t === 'skip') { const c = ca(r.c) || { n: '?', cid: '' }; csv += `${r.d},${SN[r.s]},NoMilk,"${c.cid ? '#' + c.cid + ' ' : ''}${c.n}",,,0,0\n`; }
+function expCSV() {
+  let csv = 'Date,Session,Type,Party,Litres,Rate,Amount\n';
+  S.log.forEach(r => {
+    if (r.t === 'buy') { const p = fa(r.f) || { name: '?' }; csv += `${r.d},${SN[r.s]},Buy,"#${r.f} ${p.name}",${r.l},${r.r},${(r.l * r.r).toFixed(2)}\n`; }
+    else if (r.t === 'sell') { const c = ca(r.c) || { n: '?', cid: '' }; csv += `${r.d},${SN[r.s]},Sell,"${c.cid ? '#' + c.cid + ' ' : ''}${c.n}",${r.l},${r.r},${(r.l * r.r).toFixed(2)}\n`; }
+    else if (r.t === 'bulk') { csv += `${r.d},${SN[r.s]},Bulk,"${bt()}",${r.l},${r.r},${(r.l * r.r).toFixed(2)}\n`; }
+    else if (r.t === 'exp') { csv += `${r.d},${SN[r.s]},Expense,"${r.n}",,,${r.a}\n`; }
   });
   try {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-    a.download = `thathwamasi_${label}.csv`;
+    a.download = 'thathwamasi_dairy_' + td() + '.csv';
     a.click();
-    toast(`Exported ${label}.csv`);
+    toast('CSV exported for Excel');
   } catch (e) { toast('Export failed', true); }
 }
 
@@ -974,10 +820,10 @@ function render() {
   };
   $('hdrTitle').textContent = titles[V] || 'Thathwamasi Dairy';
 
-  ['home', 'farmers', 'customers', 'bills', 'more'].forEach(n => {
+  ['home', 'buy', 'sell', 'bills', 'more'].forEach(n => {
     const el = $('n_' + n);
     if (!el) return;
-    el.className = (V === n || (n === 'farmers' && V === 'editf') || (n === 'customers' && V === 'editc') || (n === 'more' && ['buy', 'sell', 'route', 'bulk', 'cream', 'profit', 'today', 'daysum'].includes(V))) ? 'on' : '';
+    el.className = (V === n || (n === 'more' && ['farmers', 'customers', 'route', 'bulk', 'cream', 'profit', 'today', 'daysum'].includes(V))) ? 'on' : '';
   });
 
   let o = '';
@@ -990,8 +836,6 @@ function render() {
     const delv = su(sells, 'l');
     const delvReg = su(sells.filter(r => (r.y || ty(ca(r.c) || {}, sess)) === 'r'), 'l');
     const delvSpec = su(sells.filter(r => (r.y || ty(ca(r.c) || {}, sess)) === 's'), 'l');
-    const bulks = R('bulk', sess), bulkL = su(bulks, 'l'), bulkAmt = am(bulks);
-    const creams = R('cream', sess), crW = su(creams, 'cw'), smL = su(creams, 'sm'), bpKg = su(creams, 'bp');
     const rRows = route(sess).filter(c => +c[sess] > 0 || sells.some(r => r.c === c.i));
     const skipRows = route(sess).filter(c => +c[sess] > 0 && skipped(c, sess));
     const skipL = skipRows.reduce((x, c) => x + (+c[sess] || 0), 0);
@@ -1054,10 +898,6 @@ function render() {
         <div><div class="m">Delivered</div><div class="big ok">${f(delv)} L</div></div>
         <div><div class="m">No Milk</div><div class="big no">${skipRows.length} · ${f(skipL)} L</div></div>
       </div>
-      <div class="row" style="margin-top:4px;padding-top:6px;border-top:1px solid rgba(76,197,138,.25)">
-        <div><div class="m">Bulk Sell</div><div style="font-weight:800;font-size:15px">${f(bulkL)} L · ${rs(bulkAmt)}</div></div>
-        <div><div class="m">Cream / Small / Butter</div><div style="font-weight:800;font-size:14px">${f(crW)}kg · ${f(smL)}L · ${f(bpKg)}kg</div></div>
-      </div>
       <div class="m">No Milk IDs: <b>${skipIds || 'None'}</b></div>
     </button>
 
@@ -1087,7 +927,7 @@ function render() {
         <div class="card" style="margin:0"><div class="m">Regular Milk</div><div class="big">${f(rb.r)} L</div></div>
         <div class="card" style="margin:0"><div class="m">Special Milk</div><div class="big">${f(rb.q)} L</div></div>
       </div>
-      <p class="m" style="margin:10px 0 0">Excludes ONLY pre-planned pauses (From–Till dates). Same-day "No milk" skips do NOT reduce Required or Extra.</p>
+      <p class="m" style="margin:10px 0 0">Excludes paused customers and No-milk skips for ${D()}. Independent of actual delivered milk.</p>
     </div>`;
   }
 
@@ -1173,49 +1013,19 @@ function render() {
       topCard = `<div class="card ok-b" style="text-align:center;padding:18px"><b>🎉 All deliveries completed for ${SN[sess]}!</b><div class="m" style="margin-top:4px">${dnCount} / ${allRows.length} delivered · ${f(su(sd, 'l'))} L</div></div>`;
     }
 
-    // On-Demand / Walk-in Milk card
-    const odCard = `<div class="card">
-      <h2 style="margin-bottom:6px"><span>+ On-Demand / Extra Milk</span><button class="x sq" style="font-size:12px" onclick="tgl('odForm')">Open</button></h2>
-      <div id="odForm" style="display:none;margin-top:8px">
-        <div class="fld"><label>Existing Customer (optional)</label><select id="od_c"><option value="">-- Walk-in / New --</option>${S.customers.map(c => `<option value="${c.i}">${c.cid ? '#' + esc(c.cid) + ' ' : ''}${esc(c.n)}</option>`).join('')}</select></div>
-        <div class="row">
-          <div class="fld" style="margin:0"><label>Name (if walk-in)</label><input id="od_n" placeholder="Walk-in name"></div>
-          <div class="fld" style="margin:0"><label>Litres</label><input id="od_l" type="number" inputmode="decimal" step="0.25" placeholder="0.5"></div>
-        </div>
-        <div class="row" style="margin-top:6px">
-          <select id="od_t"><option value="r">Regular (₹${S.rr}/L)</option><option value="s">Special (₹${S.sr}/L)</option></select>
-          <button class="p" onclick="addOnDemand()">Save Sale</button>
-        </div>
-      </div>
-    </div>`;
+    const histHtml = doneRows.map(({ c, idx, d, kk, pz }) => {
+      let st = '';
+      if (d) st = `<span class="ok"><b>✓ ${f(d.l)} L (${TN[d.y || 'r']})</b> <button class="x" onclick="del(${d.i})">undo</button></span>`;
+      else if (kk) st = `<span class="m"><b>No milk</b> <button class="x" onclick="del(${kk.i})">undo</button></span>`;
+      else if (pz) st = `<span class="pill s">Paused till ${dm(c.pt)}</span> <button class="x sq" style="border-color:var(--ac);color:var(--ac)" onclick="clearPause(${c.i})">Resume</button>`;
+      return `<div class="li" style="background:var(--card2);padding:9px;border-radius:11px;margin-bottom:6px;border:0">
+        <div style="cursor:pointer" onclick="opC(${c.i})"><b>${idx + 1}. ${c.cid ? '#' + esc(c.cid) + ' ' : ''}${esc(c.n)}</b></div>
+        <div style="display:flex;align-items:center;gap:6px">${st}</div>
+      </div>`;
+    }).join('');
 
-    // Reverse order: Last-to-First so most recently delivered appears at top
-    const revDone = doneRows.slice().sort((a, b) => {
-      const ta = (a.d?.i || a.kk?.i || 0);
-      const tb = (b.d?.i || b.kk?.i || 0);
-      return tb - ta;
-    });
-    const odRecs = sd.filter(r => r.od).slice().reverse();
-
-    const histHtml = [
-      ...odRecs.map(d => `<div class="li" style="background:var(--card2);padding:9px;border-radius:11px;margin-bottom:6px;border:0">
-        <div><b>${esc(d.name || 'On-Demand')}</b> <span class="pill s">On-Demand</span></div>
-        <span class="ok"><b>✓ ${f(d.l)} L (${TN[d.y || 'r']})</b> <button class="x" onclick="del(${d.i})">undo</button></span>
-      </div>`),
-      ...revDone.map(({ c, idx, d, kk, pz }) => {
-        let st = '';
-        if (d) st = `<span class="ok"><b>✓ ${f(d.l)} L (${TN[d.y || 'r']})</b> <button class="x" onclick="del(${d.i})">undo</button></span>`;
-        else if (kk) st = `<span class="m"><b>No milk</b> <button class="x" onclick="del(${kk.i})">undo</button></span>`;
-        else if (pz) st = `<span class="pill s">Paused till ${dm(c.pt)}</span> <button class="x sq" style="border-color:var(--ac);color:var(--ac)" onclick="clearPause(${c.i})">Resume</button>`;
-        return `<div class="li" style="background:var(--card2);padding:9px;border-radius:11px;margin-bottom:6px;border:0">
-          <div style="cursor:pointer" onclick="opC(${c.i})"><b>${idx + 1}. ${c.cid ? '#' + esc(c.cid) + ' ' : ''}${esc(c.n)}</b></div>
-          <div style="display:flex;align-items:center;gap:6px">${st}</div>
-        </div>`;
-      })
-    ].join('');
-
-    o += topCard + odCard + `<div class="card">
-      <h2><span>Delivered History (Latest First)</span><span class="pill">${doneRows.length + odRecs.length}</span></h2>
+    o += topCard + `<div class="card">
+      <h2><span>Delivered History</span><span class="pill">${doneRows.length} / ${allRows.length}</span></h2>
       <div class="m" style="margin-bottom:8px">Delivered: <b>${f(su(sd, 'l'))} L</b></div>
       ${histHtml || '<div class="m">No deliveries completed yet.</div>'}
     </div>`;
@@ -1233,33 +1043,7 @@ function render() {
   }
 
   if (V === 'cream') {
-    const todayC = R('cream');
-    let totIn = 0, totPay = 0;
-    todayC.forEach(r => { const cc = creamCalc(r); totIn += cc.income; totPay += cc.payable; });
-    o += `<div class="card">
-      <h2><span>Cream &amp; Butter Rates</span><span class="pill">Admin</span></h2>
-      <div class="row">
-        ${field('cr_r', 'Cream ₹/kg (Recv)', S.creamRate)}
-        ${field('sm_r', 'Small Milk ₹/L (Recv)', S.smMilkRate)}
-        ${field('bp_r', 'Butter ₹/kg (Pay)', S.butterRate)}
-      </div>
-      <button onclick="saveCreamRates()">Update Prices</button>
-    </div>
-    <div class="card">
-      <h2>Cream &amp; Butter Entry · ${SN[sess]}</h2>
-      ${field('cw', `Cream weight (kg) · ₹${S.creamRate}/kg (we receive)`, '', '0.01')}
-      ${field('sm', `Small milk (L) · ₹${S.smMilkRate}/L (we receive)`, '', '0.1')}
-      ${field('bk', `Butter taken (kg) · ₹${S.butterRate}/kg (we pay)`, '', '0.1')}
-      <button class="p" onclick="cream()">Save Entry</button>
-    </div>
-    <div class="card ok-b">
-      <div class="row" style="margin:0">
-        <div><div class="m">Receive (Cream+Milk)</div><div class="big ok">${rs(totIn)}</div></div>
-        <div><div class="m">Pay (Butter)</div><div class="big no">${rs(totPay)}</div></div>
-        <div><div class="m">Net</div><div class="big">${rs(totIn - totPay)}</div></div>
-      </div>
-    </div>
-    <div class="card"><h2>Today's Entries</h2>${list(todayC)}</div>`;
+    o += `<div class="card"><h2>Cream &amp; Butter · ${SN[sess]}</h2>${field('cw', 'Cream weight (kg)', '', '0.01')}${field('sm', 'Small milk quantity (L)', '', '0.1')}${field('bk', 'Butter packets', '', '1')}<button class="p" onclick="cream()">Save</button></div><div class="card"><h2>Today</h2>${list(R('cream'))}</div>`;
   }
 
   if (V === 'route') {
@@ -1296,11 +1080,7 @@ function render() {
         </div>
         <div class="row" style="margin-top:8px">
           <div class="card" style="margin:0;padding:10px"><div class="m">Bulk Sell (B001)</div><div class="big">${f(bulkL)} L</div><div class="m">${rs(bulkAmt)} · ${bulks.length} txns</div></div>
-          <div class="card" style="margin:0;padding:10px"><div class="m">Cream &amp; Butter</div><div class="m" style="margin-top:4px;color:var(--tx)"><b>${f(cw)} kg</b> cream<br><b>${f(sm)} L</b> small · <b>${f(bp)} kg</b> butter</div></div>
-        </div>
-        <div class="row no-print" style="margin-top:8px">
-          <button onclick="expCSV('${s}')">Export ${SN[s]} CSV</button>
-          <button onclick="window.print()">Print / PDF</button>
+          <div class="card" style="margin:0;padding:10px"><div class="m">Cream &amp; Butter</div><div class="m" style="margin-top:4px;color:var(--tx)"><b>${f(cw)} kg</b> cream<br><b>${f(sm)} L</b> small · <b>${f(bp)}</b> pkts</div></div>
         </div>
         <div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--bd)">
           <div style="display:flex;justify-content:space-between;align-items:center"><b>No Milk (Today's Skips)</b><span class="pill">${skipList.length} · ${f(skipL)} L</span></div>
@@ -1313,19 +1093,12 @@ function render() {
       </div>`;
     };
     const totalDayTx = R('buy').length + R('sell').length + R('bulk').length + R('cream').length + R('skip').length;
-    o += `<div class="card ok-b" style="display:flex;justify-content:space-between;align-items:center;padding:11px 13px"><b>Total Business Transactions (${D()})</b><span class="pill">${totalDayTx} txns</span></div>
-    <div class="row no-print"><button class="p" onclick="expCSV()">Export Full Day CSV</button><button onclick="window.print()">Save Full Day PDF</button></div>` + sessCard('m') + sessCard('e');
+    o += `<div class="card ok-b" style="display:flex;justify-content:space-between;align-items:center;padding:11px 13px"><b>Total Business Transactions (${D()})</b><span class="pill">${totalDayTx} txns</span></div>` + sessCard('m') + sessCard('e');
   }
 
   if (V === 'farmers') {
-    const q = fSearch.trim().toLowerCase();
-    const fList = S.farmers.map((x, ix) => ({ x, ix })).filter(({ x }) => !q || x.id.toLowerCase().includes(q) || x.name.toLowerCase().includes(q) || (x.phone || '').includes(q));
     o += `<div class="card"><h2>Add Farmer</h2><div class="row"><div><label>Number</label><input id="an" value="${nextF()}"></div><div><label>Name</label><input id="ap"></div></div><label>Mobile</label><input id="am" inputmode="tel" style="margin-bottom:8px"><button class="p" onclick="addF()">Save Farmer</button></div>
-    <div class="card">
-      <h2><span>Farmers (${fList.length}/${S.farmers.length})</span></h2>
-      <input id="fSearch" placeholder="Search farmer by ID, name or mobile..." value="${esc(fSearch)}" oninput="fSearch=this.value;render();setTimeout(()=>{const e=$('fSearch');if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length);}},0)" style="margin-bottom:8px">
-      ${fList.map(({ x, ix }) => `<div class="li"><div style="flex:1;cursor:pointer" onclick="opD(${ix})"><b>#${esc(x.id)} ${esc(x.name)}</b><div class="m">📞 ${esc(x.phone || '-')}</div></div><button class="x sq" onclick="ef(${ix})">✎</button></div>`).join('') || '<div class="m">No matching farmers.</div>'}
-    </div>`;
+    <div class="card"><h2>Farmers (${S.farmers.length})</h2>${S.farmers.map((x, ix) => `<div class="li"><div style="flex:1;cursor:pointer" onclick="opD(${ix})"><b>#${esc(x.id)} ${esc(x.name)}</b><div class="m">📞 ${esc(x.phone || '-')}</div></div><button class="x sq" onclick="ef(${ix})">✎</button></div>`).join('') || '<div class="m">No farmers yet.</div>'}</div>`;
   }
 
   if (V === 'editf') {
@@ -1339,28 +1112,9 @@ function render() {
     if (V === 'editc') {
       o += `<div class="card"><h2>Edit Customer</h2>${form}<label>No milk from</label><input type="date" id="pf" value="${c.pf || ''}" style="margin-bottom:8px"><label>No milk till (clear both to remove)</label><input type="date" id="pt" value="${c.pt || ''}" style="margin-bottom:8px"><button class="p" onclick="saveC()">Save Changes</button><div style="height:8px"></div><button class="x" style="width:100%" onclick="delC()">${CF ? 'Tap again to confirm delete' : 'Delete Customer'}</button></div>`;
     } else {
-      const q = cSearch.trim().toLowerCase();
-      const cList = S.customers.map((x, ix) => ({ x, ix })).filter(({ x }) => {
-        const matchQ = !q || (x.cid || '').toLowerCase().includes(q) || x.n.toLowerCase().includes(q) || (x.phone || '').includes(q);
-        if (!matchQ) return false;
-        const hasM = +x.m > 0, hasE = +x.e > 0;
-        if (cCat === 'm') return hasM && !hasE;
-        if (cCat === 'e') return hasE && !hasM;
-        if (cCat === 'b') return hasM && hasE;
-        if (cCat === 'r') return (hasM && ty(x, 'm') === 'r') || (hasE && ty(x, 'e') === 'r');
-        if (cCat === 's') return (hasM && ty(x, 'm') === 's') || (hasE && ty(x, 'e') === 's');
-        return true;
-      });
       o += `<div class="card"><h2>Milk Rates (₹/L)</h2><div class="row">${field('rr', 'Regular', S.rr)}${field('sr', 'Special', S.sr)}</div><button onclick="setRates()">Save Rates</button></div>
       <div class="card"><h2>Add Customer</h2>${form}<button class="p" onclick="addC()">Save Customer</button></div>
-      <div class="card">
-        <h2><span>Customers (${cList.length}/${S.customers.length})</span></h2>
-        <input id="cSearch" placeholder="Search customer by ID, name or mobile..." value="${esc(cSearch)}" oninput="cSearch=this.value;render();setTimeout(()=>{const e=$('cSearch');if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length);}},0)" style="margin-bottom:8px">
-        <div class="chips">
-          ${[['all', 'All'], ['m', 'Morning'], ['e', 'Evening'], ['b', 'Both'], ['r', 'Regular'], ['s', 'Special']].map(([k, l]) => `<button class="chip ${cCat === k ? 'on' : ''}" onclick="cCat='${k}';render()">${l}</button>`).join('')}
-        </div>
-        ${cList.map(({ x, ix }) => `<div class="li"><div style="flex:1;cursor:pointer" onclick="opC(${x.i})"><b>${x.cid ? '#' + esc(x.cid) + ' ' : ''}${esc(x.n)}</b><div class="m">${cdesc(x)}${x.pf ? ` · ⏸ ${dm(x.pf)}–${dm(x.pt)}` : ''}</div></div><button class="x sq" onclick="ec(${ix})">✎</button></div>`).join('') || '<div class="m">No matching customers.</div>'}
-      </div>`;
+      <div class="card"><h2>Customers (${S.customers.length})</h2>${S.customers.map((c, ix) => `<div class="li"><div style="flex:1;cursor:pointer" onclick="opC(${c.i})"><b>${c.cid ? '#' + esc(c.cid) + ' ' : ''}${esc(c.n)}</b><div class="m">${cdesc(c)}${c.pf ? ` · ⏸ ${dm(c.pf)}–${dm(c.pt)}` : ''}</div></div><button class="x sq" onclick="ec(${ix})">✎</button></div>`).join('') || '<div class="m">No customers yet.</div>'}</div>`;
     }
   }
 
@@ -1374,9 +1128,7 @@ function render() {
     const rows = ks.map((k, i) => {
       const x = g[k], p = S.paid[BKS[i]];
       tl += x.l; ta += x.a; if (p) tp += x.a;
-      const safeName = esc(x.n).replace(/'/g, '');
-      const tLbl = BK === 'f' ? 'Farmer' : 'Customer';
-      return `<div class="li"><div style="flex:1;cursor:pointer" onclick="opB(${i})"><b>${esc(x.n)}</b><div class="m">${f(x.l)} L · tap for report</div></div><div style="text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:4px"><b>${rs(x.a)}</b><div style="display:flex;gap:4px"><button class="x sq" style="border-color:var(--sky);color:var(--sky)" onclick="shareBillCard('${safeName}',${x.l},${x.a},'${pStr}','${tLbl}',${!!p})">Card</button><button class="x sq" style="border-color:#1faa59;color:#1faa59" onclick="waShareBill('${safeName}',${x.l},${x.a},'${pStr}','${tLbl}')">WA</button><button class="${p ? '' : 'p'}" style="padding:5px 10px;width:auto;font-size:12px" onclick="pd(${i})">${p ? '✓ Paid' : (BK === 'f' ? 'Pay' : 'Recv')}</button></div></div></div>`;
+      return `<div class="li"><div style="flex:1;cursor:pointer" onclick="opB(${i})"><b>${esc(x.n)}</b><div class="m">${f(x.l)} L · tap for report</div></div><div style="text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:4px"><b>${rs(x.a)}</b><div style="display:flex;gap:4px"><button class="x sq" style="border-color:#1faa59;color:#1faa59" onclick="waShareBill('${esc(x.n).replace(/'/g, '')}',${x.l},${x.a},'${pStr}','${BK === 'f' ? 'Farmer' : 'Customer'}')">WA</button><button class="${p ? '' : 'p'}" style="padding:5px 10px;width:auto;font-size:12px" onclick="pd(${i})">${p ? '✓ Paid' : (BK === 'f' ? 'Mark paid' : 'Received')}</button></div></div></div>`;
     }).join('');
     o += `<div class="card"><div class="row"><button class="${BK === 'f' ? 'on' : ''}" onclick="BK='f';render()">Farmers (Pay)</button><button class="${BK === 'c' ? 'on' : ''}" onclick="BK='c';render()">Customers (Collect)</button></div>${per()}</div>
     <div class="card"><div class="row" style="margin:0"><div><div class="m">Litres</div><div class="big">${f(tl)}</div></div><div><div class="m">Total</div><div class="big">${rs(ta)}</div></div><div><div class="m">${BK === 'f' ? 'To Pay' : 'To Collect'}</div><div class="big ${ta - tp > 0 ? 'no' : 'ok'}">${rs(ta - tp)}</div></div></div></div>
@@ -1408,19 +1160,19 @@ function render() {
     };
     const m = col('m'), e = col('e'), d = col(), ex = su(R('exp'), 'a'), np = d.sv - d.pay - ex;
     const rw = (t, k, fn) => `<tr><td>${t}</td><td>${fn(m[k])}</td><td>${fn(e[k])}</td><td><b>${fn(d[k])}</b></td></tr>`;
-    o += `<div class="card"><h2>Business Summary · ${D()}</h2><table><tr><th></th><th>Morn</th><th>Eve</th><th>Day</th></tr>${rw('Collected L', 'b', f)}${rw('Required L', 'n', f)}${rw('Sold L', 's', f)}${rw('Pay farmers', 'pay', rs)}${rw('Sales ₹', 'sv', rs)}${rw('Cream kg', 'cw', f)}${rw('Small milk L', 'sm', f)}${rw('Butter kg', 'bk', f)}</table><div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--bd);display:flex;justify-content:space-between"><b>${np < 0 ? 'Net Loss' : 'Net Profit'}</b><b class="${np < 0 ? 'no' : 'ok'}">${rs(Math.abs(np))}</b></div></div>
-    <div class="card"><h2>Backup &amp; Export</h2><div class="row"><button class="p" onclick="bkp()">WhatsApp Backup</button><button onclick="expCSV()">Full Day CSV</button></div><div class="row"><button onclick="expCSV('m')">Morning CSV</button><button onclick="expCSV('e')">Evening CSV</button></div><div class="row"><button onclick="bk()">Show JSON</button><button onclick="rst()">Restore JSON</button></div><textarea id="bt" placeholder="Paste backup JSON here to restore..."></textarea></div>
+    o += `<div class="card"><h2>Business Summary · ${D()}</h2><table><tr><th></th><th>Morn</th><th>Eve</th><th>Day</th></tr>${rw('Collected L', 'b', f)}${rw('Required L', 'n', f)}${rw('Sold L', 's', f)}${rw('Pay farmers', 'pay', rs)}${rw('Sales ₹', 'sv', rs)}${rw('Cream kg', 'cw', f)}${rw('Small milk L', 'sm', f)}${rw('Butter pkts', 'bk', f)}</table><div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--bd);display:flex;justify-content:space-between"><b>${np < 0 ? 'Net Loss' : 'Net Profit'}</b><b class="${np < 0 ? 'no' : 'ok'}">${rs(Math.abs(np))}</b></div></div>
+    <div class="card"><h2>Backup &amp; Export</h2><div class="row"><button class="p" onclick="bkp()">WhatsApp Backup</button><button onclick="expCSV()">Export CSV</button></div><div class="row"><button onclick="bk()">Show JSON</button><button onclick="rst()">Restore JSON</button></div><textarea id="bt" placeholder="Paste backup JSON here to restore..."></textarea></div>
     <div class="card bad-b"><h2>Clear / Reset Data</h2><div class="m" style="margin-bottom:8px">Remove restored or test data from this device and reset to clean seed records.</div><button class="d" onclick="clearRestoredOrAll()">${confirmResetAll ? 'Tap again to confirm clear & reset' : 'Clear Restored / Reset Data'}</button></div>`;
   }
 
   if (V === 'more') {
     o += `<div class="more-grid">
-      <button class="more-item" onclick="go('buy')"><span class="mi">🥛</span><b>Buy Milk</b><span>From farmers</span></button>
-      <button class="more-item" onclick="go('sell')"><span class="mi">🛵</span><b>Sell Milk</b><span>Delivery route</span></button>
+      <button class="more-item" onclick="go('farmers')"><span class="mi">🧑‍🌾</span><b>Farmers</b><span>${S.farmers.length} registered</span></button>
+      <button class="more-item" onclick="go('customers')"><span class="mi">👥</span><b>Customers</b><span>${S.customers.length} registered</span></button>
       <button class="more-item" onclick="go('route')"><span class="mi">🗺️</span><b>Route Order</b><span>Morning &amp; Evening</span></button>
-      <button class="more-item" onclick="go('daysum')"><span class="mi">📋</span><b>Day Summary</b><span>Export CSV / PDF</span></button>
+      <button class="more-item" onclick="go('daysum')"><span class="mi">📋</span><b>Day Summary</b><span>Full session breakdown</span></button>
       <button class="more-item" onclick="go('bulk')"><span class="mi">🚚</span><b>Bulk Sell</b><span>B001 · ₹${S.brate}/L</span></button>
-      <button class="more-item" onclick="go('cream')"><span class="mi">🧈</span><b>Cream &amp; Butter</b><span>Rates &amp; settlement</span></button>
+      <button class="more-item" onclick="go('cream')"><span class="mi">🧈</span><b>Cream &amp; Butter</b><span>Dairy products</span></button>
       <button class="more-item" onclick="go('profit')"><span class="mi">📈</span><b>Profit &amp; Exp</b><span>Daily / Monthly / Yearly</span></button>
       <button class="more-item" onclick="go('today')"><span class="mi">💾</span><b>Backup &amp; CSV</b><span>Export / Restore / Reset</span></button>
     </div>`;
@@ -1449,7 +1201,7 @@ function render() {
     let fs = '';
     if (r.t === 'buy' || r.t === 'sell' || r.t === 'bulk') fs = `<div class="row">${field('el', 'Litres', r.l, '0.1')}${field('er', 'Rate ₹/L', r.r)}</div>`;
     if (r.t === 'buy') fs = `<label>Farmer number</label><input id="ef" value="${esc(r.f)}" style="margin-bottom:8px">` + fs;
-    if (r.t === 'cream') fs = field('ecw', 'Cream kg', r.cw, '0.01') + field('esm', 'Small milk L', r.sm, '0.1') + field('ebp', 'Butter kg', r.bp, '0.1');
+    if (r.t === 'cream') fs = field('ecw', 'Cream kg', r.cw, '0.01') + field('esm', 'Small milk L', r.sm, '0.1') + field('ebp', 'Butter packets', r.bp, '1');
     if (r.t === 'exp') fs = `<label>Note</label><input id="en2" value="${esc(r.n)}" style="margin-bottom:8px">` + field('ea2', 'Amount ₹', r.a);
     o += `<div class="card"><h2>Edit Entry</h2>${line(r)}<div class="row" style="margin-top:8px"><div><label>Date</label><input type="date" id="ed" value="${r.d}"></div><div><label>Session</label><select id="es"><option value="m"${r.s === 'm' ? ' selected' : ''}>Morning</option><option value="e"${r.s === 'e' ? ' selected' : ''}>Evening</option></select></div></div>${fs}<button class="p" onclick="saveRec()">Save Changes</button></div>`;
   }
@@ -1524,44 +1276,48 @@ render();
   const app = initializeApp(firebaseConfig);
   const db = getFirestore(app);
 
+  // Offline persistence in Firestore
   enableIndexedDbPersistence(db).catch(() => {});
 
-  const stateRef = doc(db, "dairy", "main_state");
+  const IS_DEV = location.pathname.endsWith("test.html") || new URLSearchParams(location.search).get("env") === "dev";
+  const STORAGE_KEY = IS_DEV ? "dairy2_dev" : "dairy2";
+  const envTag = IS_DEV ? "DEV · " : "";
+  const stateRef = doc(db, "dairy", IS_DEV ? "dev_state" : "main_state");
   let isApplyingRemote = false;
 
   const badge = document.createElement("div");
   badge.style.cssText =
     "position:fixed;left:8px;bottom:68px;z-index:9999;font-size:11px;padding:3px 8px;border-radius:12px;background:#1a2e22;color:#7ee2a8;border:1px solid #2d5a3f;pointer-events:none;";
-  badge.textContent = "Sync: connecting…";
+  badge.textContent = envTag + "Sync: connecting…";
   document.body.appendChild(badge);
 
   window.pushToCloud = async function () {
     if (isApplyingRemote) return;
     try {
-      const raw = localStorage.getItem("dairy2");
+      const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return;
-      badge.textContent = "Sync: saving…";
+      badge.textContent = envTag + "Sync: saving…";
       await setDoc(stateRef, {
         data: raw,
         updatedAt: Date.now()
       }, { merge: true });
-      badge.textContent = "Sync: live ✓";
+      badge.textContent = envTag + "Sync: live ✓";
     } catch (e) {
-      badge.textContent = "Sync: offline";
+      badge.textContent = envTag + "Sync: offline";
     }
   };
 
   onSnapshot(stateRef, (snap) => {
     if (!snap.exists()) {
-      window.pushToCloud();
+      badge.textContent = envTag + "Sync: ready";
       return;
     }
     const cloud = snap.data();
-    const localRaw = localStorage.getItem("dairy2");
+    const localRaw = localStorage.getItem(STORAGE_KEY);
 
     if (cloud && cloud.data && cloud.data !== localRaw) {
       isApplyingRemote = true;
-      localStorage.setItem("dairy2", cloud.data);
+      localStorage.setItem(STORAGE_KEY, cloud.data);
       try {
         if (typeof load === "function") {
           load(JSON.parse(cloud.data));
@@ -1572,7 +1328,7 @@ render();
       } catch (_) {}
       setTimeout(() => { isApplyingRemote = false; }, 300);
     }
-    badge.textContent = snap.metadata.fromCache ? "Sync: offline" : "Sync: live ✓";
+    badge.textContent = envTag + (snap.metadata.fromCache ? "Sync: offline" : "Sync: live ✓");
   });
 </script>
 </body>
