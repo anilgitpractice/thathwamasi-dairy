@@ -1,3 +1,470 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>Thathwamasi Dairy</title>
+<meta name="description" content="Offline-first milk collection and delivery register for Thathwamasi Dairy.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e1410">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link id="manifestLink" rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<style>
+:root{
+  --bg:#0e1410;
+  --card:#161f19;
+  --card2:#1c2820;
+  --tx:#f0f5f1;
+  --mut:#93a397;
+  --ac:#4cc58a;
+  --ac2:#163022;
+  --ac-tx:#061a10;
+  --bd:#28362c;
+  --bad:#f05a5b;
+  --bad-bg:#331818;
+  --warn:#f5b942;
+  --warn-bg:#2a200d;
+  --warn-bd:#7d5a17;
+  --sky:#5cb8f6;
+  --nav-h:68px;
+  --shadow:0 4px 16px rgba(0,0,0,.28);
+}
+:root[data-theme="light"]{
+  --bg:#f4f7f5;
+  --card:#ffffff;
+  --card2:#f7faf8;
+  --tx:#13241a;
+  --mut:#5a7062;
+  --ac:#188a52;
+  --ac2:#e2f4ea;
+  --ac-tx:#ffffff;
+  --bd:#d2dfd6;
+  --bad:#c62828;
+  --bad-bg:#fdecec;
+  --warn:#9a6700;
+  --warn-bg:#fff8e6;
+  --warn-bd:#e6c465;
+  --shadow:0 3px 12px rgba(15,40,25,.08);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overscroll-behavior-y:contain}
+body{max-width:560px;margin:0 auto;padding:env(safe-area-inset-top,8px) 12px calc(var(--nav-h) + env(safe-area-inset-bottom,10px) + 18px)}
+
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0 8px}
+.brand{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
+.brand-logo{width:40px;height:40px;flex:none;border-radius:11px;background:#fdfbf2;display:flex;align-items:center;justify-content:center;border:1px solid var(--bd);box-shadow:0 2px 8px rgba(0,0,0,.22)}
+.brand-title{font-size:18px;font-weight:800;letter-spacing:-.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.icon-btn{width:40px;height:40px;border-radius:12px;border:1px solid var(--bd);background:var(--card);color:var(--tx);display:flex;align-items:center;justify-content:center;font-size:18px;cursor:pointer;flex:none;padding:0}
+.icon-btn:active{transform:scale(.94)}
+.back-btn{width:40px;height:40px;border-radius:12px;border:1px solid var(--ac);background:var(--ac2);color:var(--ac);display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:800;cursor:pointer;flex:none;padding:0}
+
+.ctrl-bar{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:8px;margin-bottom:12px;align-items:stretch}
+.ctrl-bar input[type="date"]{padding:10px 8px;border-radius:12px;border:1px solid var(--bd);background:var(--card);color:var(--tx);font-weight:600;font-size:14px;width:100%}
+.sess-btn{border:1px solid var(--bd);background:var(--card);color:var(--mut);border-radius:12px;padding:7px 6px;font-weight:700;font-size:13px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer}
+.sess-btn .si{font-size:15px;line-height:1}
+.sess-btn.on{background:var(--ac2);border-color:var(--ac);color:var(--ac)}
+
+.card{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:13px;margin-bottom:12px;box-shadow:var(--shadow)}
+.card.ok-b{background:var(--ac2);border-color:var(--ac)}
+.card.warn-b{background:var(--warn-bg);border-color:var(--warn-bd)}
+.card.bad-b{background:var(--bad-bg);border-color:var(--bad)}
+h2{font-size:16px;font-weight:700;margin:0 0 10px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.row{display:flex;gap:8px;margin-bottom:8px;align-items:stretch}
+.row>*{flex:1;min-width:0}
+.fld{margin-bottom:8px}
+label{display:block;font-size:12px;font-weight:600;color:var(--mut);margin-bottom:4px}
+input,select,textarea{font:inherit;padding:11px 12px;border-radius:11px;border:1px solid var(--bd);background:var(--card2);color:var(--tx);width:100%;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--ac)}
+textarea{height:86px;font-size:12px;font-family:ui-monospace,monospace}
+button{font:inherit;font-weight:600;padding:11px 12px;border-radius:12px;border:1px solid var(--bd);background:var(--card2);color:var(--tx);cursor:pointer;width:100%;transition:transform .08s,background .15s}
+button:active{transform:scale(.98)}
+button.p{background:var(--ac);color:var(--ac-tx);border-color:var(--ac);font-weight:700}
+button.d{background:var(--bad);color:#fff;border-color:var(--bad);font-weight:700}
+button.on{background:var(--ac2);border-color:var(--ac);color:var(--ac)}
+button.x{width:auto;padding:6px 10px;font-size:13px;border-radius:9px;color:var(--bad);background:transparent;border-color:var(--bd)}
+button.sq{width:auto;padding:6px 10px;color:var(--tx)}
+.m{color:var(--mut);font-size:12.5px}
+.big{font-size:21px;font-weight:800;letter-spacing:-.3px}
+.ok{color:var(--ac)}
+.no{color:var(--bad)}
+.warn{color:var(--warn)}
+.pill{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--ac2);color:var(--ac);border:1px solid var(--ac)}
+.pill.s{background:var(--warn-bg);color:var(--warn);border-color:var(--warn-bd)}
+
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:8px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{width:auto;flex:none;padding:6px 11px;font-size:12px;border-radius:999px;border:1px solid var(--bd);background:var(--card2);color:var(--mut)}
+.chip.on{background:var(--ac2);border-color:var(--ac);color:var(--ac)}
+
+.act-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.act-btn{display:flex;align-items:center;gap:10px;padding:14px 12px;border-radius:15px;border:1px solid var(--bd);background:var(--card);color:var(--tx);text-align:left;box-shadow:var(--shadow)}
+.act-btn.primary{border-color:rgba(76,197,138,.45)}
+.act-ico{width:42px;height:42px;border-radius:12px;background:var(--ac2);color:var(--ac);display:flex;align-items:center;justify-content:center;flex:none}
+.act-lbl{font-size:15px;font-weight:700;line-height:1.2}
+.act-sub{font-size:11.5px;color:var(--mut);margin-top:2px}
+
+.snap-title{font-size:12px;font-weight:700;letter-spacing:.5px;color:var(--mut);text-transform:uppercase;margin:0 0 10px;display:flex;justify-content:space-between;align-items:center}
+.mgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mbox{background:var(--bg);border:1px solid var(--bd);border-radius:13px;padding:12px;text-align:left;color:var(--tx);display:block}
+.mlbl{font-size:12px;font-weight:600;color:var(--mut);margin-bottom:4px}
+.mval{font-size:23px;font-weight:800;line-height:1.15;letter-spacing:-.4px}
+.msub{font-size:11.5px;color:var(--mut);margin-top:4px;line-height:1.35}
+
+.daysum-btn{width:100%;text-align:left;padding:14px;border-radius:16px;border:1px solid var(--ac);background:var(--ac2);margin-bottom:12px;box-shadow:var(--shadow)}
+.daysum-btn .row{margin:8px 0 6px}
+
+.run-banner{background:var(--ac2);border:1px solid var(--ac);border-radius:13px;padding:10px 12px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+
+.li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--bd)}
+.li:last-child{border:0}
+.stp{display:flex;gap:6px;align-items:center}
+.stp button{width:46px;flex:none;padding:10px 0;font-size:19px;font-weight:700}
+.stp input{text-align:center;font-weight:700}
+.qv{flex:1;text-align:center;font-weight:800;font-size:18px}
+.hd{touch-action:none;cursor:grab;font-size:22px;padding:4px 10px 4px 0;user-select:none;color:var(--mut)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td,th{padding:7px 3px;text-align:right;border-bottom:1px solid var(--bd)}
+td:first-child,th:first-child{text-align:left}
+th{color:var(--mut);font-size:11.5px;font-weight:700}
+
+.more-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.more-item{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:14px;border-radius:14px;border:1px solid var(--bd);background:var(--card2);text-align:left}
+.more-item .mi{font-size:22px}
+.more-item b{font-size:14.5px}
+.more-item span{font-size:11.5px;color:var(--mut)}
+
+.bnav{position:fixed;left:0;right:0;bottom:0;z-index:50;background:var(--card);border-top:1px solid var(--bd);display:grid;grid-template-columns:repeat(5,1fr);padding:6px 6px calc(env(safe-area-inset-bottom,6px) + 6px);max-width:560px;margin:0 auto;box-shadow:0 -4px 16px rgba(0,0,0,.22)}
+.bnav button{border:0;background:transparent;color:var(--mut);padding:6px 2px;border-radius:12px;font-size:11px;font-weight:600;display:flex;flex-direction:column;align-items:center;gap:3px;width:100%}
+.bnav button.on{background:var(--ac2);color:var(--ac);font-weight:700}
+.bnav .ni{font-size:18px;line-height:1}
+
+#toast{position:fixed;left:50%;bottom:calc(var(--nav-h) + env(safe-area-inset-bottom,8px) + 14px);transform:translateX(-50%) translateY(20px);background:var(--ac);color:var(--ac-tx);padding:10px 16px;border-radius:999px;font-weight:700;font-size:13.5px;box-shadow:0 6px 20px rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:all .22s;z-index:100;max-width:92vw;text-align:center}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+#toast.bad{background:#c62828;color:#fff}
+
+@media print{
+  .topbar,.ctrl-bar,.bnav,#toast,.no-print{display:none!important}
+  body{max-width:100%;padding:0;background:#fff;color:#000}
+  .card{box-shadow:none;border:1px solid #ccc;background:#fff;color:#000}
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <button id="backBtn" class="back-btn" style="display:none" aria-label="Back" onclick="goBack()">←</button>
+    <div id="brandLogo" class="brand-logo" aria-hidden="true">
+      <svg viewBox="0 0 100 100" width="32" height="32" xmlns="http://www.w3.org/2000/svg">
+        <path d="M50 8 C50 8 20 44 20 62 C20 79 33 92 50 92 C67 92 80 79 80 62 C80 44 50 8 50 8 Z" fill="#5cb8f6"/>
+        <path d="M49 26 C40 42 30 56 30 68 C30 78 38 86 49 86 C42 81 38 74 38 66 C38 54 44 40 49 26 Z" fill="#fdfbf2"/>
+        <path d="M24 72 C36 90 66 94 84 68 C86 54 80 42 74 38 C76 58 62 78 24 72 Z" fill="#113825"/>
+        <path d="M40 82 C54 78 68 68 75 50" stroke="#fdfbf2" stroke-width="3" fill="none" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <div id="hdrTitle" class="brand-title">Thathwamasi Dairy</div>
+  </div>
+  <button class="icon-btn" id="themeBtn" title="Toggle Light/Dark Theme" aria-label="Toggle Theme" onclick="toggleTheme()">☀️</button>
+</header>
+
+<div class="ctrl-bar">
+  <input type="date" id="dt" aria-label="Date">
+  <button class="sess-btn" id="sM" onclick="setSess('m')"><span class="si">☀️</span><span>Morning</span></button>
+  <button class="sess-btn" id="sE" onclick="setSess('e')"><span class="si">🌙</span><span>Evening</span></button>
+</div>
+
+<main id="v"></main>
+
+<nav class="bnav" aria-label="Primary Navigation">
+  <button id="n_home" onclick="go('home')"><span class="ni">🏠</span><span>Home</span></button>
+  <button id="n_farmers" onclick="go('farmers')"><span class="ni">🧑‍🌾</span><span>Farmers</span></button>
+  <button id="n_customers" onclick="go('customers')"><span class="ni">👥</span><span>Customers</span></button>
+  <button id="n_bills" onclick="go('bills')"><span class="ni">🧾</span><span>Bills</span></button>
+  <button id="n_more" onclick="go('more')"><span class="ni">☰</span><span>More</span></button>
+</nav>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+const $ = i => document.getElementById(i);
+const IS_DEV = location.pathname.endsWith('test.html') || new URLSearchParams(location.search).get('env') === 'dev';
+const KEY = IS_DEV ? 'dairy2_dev' : 'dairy2';
+const NO_MILK_RATE = 55;
+const def = () => ({
+  farmers: [],
+  customers: [],
+  rt: { m: [], e: [] },
+  ov: {},
+  estReq: {},
+  bb: [{ id: 'B001', name: 'Bulk Buyer' }],
+  log: [],
+  rate: 55,
+  rr: 70,
+  sr: 80,
+  brate: 58,
+  creamRate: 300,
+  smMilkRate: 65,
+  butterRate: 550,
+  butterSellRate: 650,
+  noMilkRate: 55,
+  paid: {},
+  lb: '',
+  theme: 'dark'
+});
+
+let S = def();
+let V = 'home', PV = 'home';
+let sess = new Date().getHours() >= 12 ? 'e' : 'm';
+let DT = null, EI = null, EF = 0, CF = 0, BK = 'f', BCOMB = 1, P1 = '', P2 = '';
+let BKS = [], DTS = [], PREL = '';
+let autoSaveTimer = null, toastTimer = null, jt = null;
+let sellTypeOv = {};
+let confirmResetAll = 0;
+let fSearch = '', cSearch = '', cCat = 'all';
+let odMode = 'milk', odSearch = '', odSelCid = 0;
+
+function migrateCustomers() {
+  let mx = 0;
+  S.customers.forEach(c => {
+    if (c.cid) {
+      const n = parseInt(String(c.cid).replace(/\D/g, ''), 10);
+      if (!isNaN(n)) mx = Math.max(mx, n);
+    }
+  });
+  S.customers.forEach(c => {
+    if (!c.cid) { mx++; c.cid = 'C' + ('00' + mx).slice(-3); }
+    c.mt = c.mt || c.t || 'r';
+    c.et = c.et || c.t || 'r';
+  });
+}
+
+function load(j) {
+  S = Object.assign(def(), j || {});
+  if (!S.rt) S.rt = { m: S.customers.filter(c => +c.m > 0).map(c => c.i), e: S.customers.filter(c => +c.e > 0).map(c => c.i) };
+  if (!S.estReq || typeof S.estReq !== 'object') S.estReq = {};
+  if (!Array.isArray(S.bb) || !S.bb.length) S.bb = [{ id: 'B001', name: 'Bulk Buyer' }];
+  else S.bb = [{ id: 'B001', name: S.bb[0].name || 'Bulk Buyer' }];
+  if (!S.brate || S.brate === 50) S.brate = 58;
+  if (S.creamRate === undefined || S.creamRate === null) S.creamRate = 300;
+  if (S.smMilkRate === undefined || S.smMilkRate === null) S.smMilkRate = 65;
+  if (S.butterRate === undefined || S.butterRate === null) S.butterRate = 550;
+  if (S.butterSellRate === undefined || S.butterSellRate === null) S.butterSellRate = 650;
+  S.noMilkRate = NO_MILK_RATE;
+  migrateCustomers();
+  applyTheme(S.theme || 'dark');
+}
+
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
+  if (window.pushToCloud) window.pushToCloud();
+}
+
+function applyTheme(t) {
+  S.theme = t === 'light' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', S.theme);
+  const b = $('themeBtn');
+  if (b) b.textContent = S.theme === 'dark' ? '☀️' : '🌙';
+}
+function toggleTheme() {
+  applyTheme(S.theme === 'dark' ? 'light' : 'dark');
+  save();
+}
+
+const td = () => {
+  const d = new Date();
+  return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+};
+const prevDay = ds => {
+  const p = (ds || td()).split('-').map(Number);
+  const d = new Date(p[0], p[1] - 1, p[2] - 1);
+  return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+};
+
+function seedSampleData() {
+  const todayStr = td();
+  const yestStr = prevDay(todayStr);
+  S = def();
+  S.farmers = [
+    { id: 'F001', name: 'Ramesh', phone: '9848011111' },
+    { id: 'F002', name: 'Suresh', phone: '9848022222' },
+    { id: 'F010', name: 'Lakshmi', phone: '9848033333' },
+    { id: 'F020', name: 'Venkatesh', phone: '9848044444' }
+  ];
+  S.customers = [
+    { i: 1001, cid: 'C001', n: 'Anil Kumar', phone: '9000011111', m: 1, e: 0.5, mt: 'r', et: 'r', pf: '', pt: '' },
+    { i: 1002, cid: 'C002', n: 'Padma Devi', phone: '9000022222', m: 1.5, e: 1, mt: 's', et: 's', pf: '', pt: '' },
+    { i: 1003, cid: 'C003', n: 'Kiran Rao', phone: '9000033333', m: 1, e: 0, mt: 'r', et: 'r', pf: '', pt: '' },
+    { i: 1004, cid: 'C004', n: 'Sita Mahalakshmi', phone: '9000044444', m: 2, e: 1, mt: 's', et: 'r', pf: '', pt: '' }
+  ];
+  S.rt = { m: [1001, 1002, 1003, 1004], e: [1001, 1002, 1004] };
+  S.log = [
+    { i: 1, t: 'buy', f: 'F001', l: 5, r: 55, d: yestStr, s: 'm' },
+    { i: 2, t: 'buy', f: 'F010', l: 8, r: 55, d: yestStr, s: 'm' },
+    { i: 3, t: 'buy', f: 'F001', l: 4.5, r: 55, d: todayStr, s: 'm' }
+  ];
+  save();
+}
+
+try {
+  const raw = localStorage.getItem(KEY);
+  if (raw) {
+    load(JSON.parse(raw));
+    save();
+  } else {
+    applyTheme('dark');
+    seedSampleData();
+  }
+} catch (e) { applyTheme('dark'); }
+
+$('dt').value = td();
+
+let _lastToday = td();
+function checkNewDay() {
+  const nowDay = td();
+  if (nowDay !== _lastToday) {
+    _lastToday = nowDay;
+    if ($('dt')) $('dt').value = nowDay;
+    sess = new Date().getHours() >= 12 ? 'e' : 'm';
+    render();
+  }
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') checkNewDay();
+});
+window.addEventListener('focus', checkNewDay);
+
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const f = n => String(Math.round((+n || 0) * 100) / 100);
+const rs = n => '₹' + Math.round(+n || 0).toLocaleString('en-IN');
+const D = () => $('dt').value || td();
+const SN = { m: 'Morning', e: 'Evening' }, TN = { r: 'Regular', s: 'Special' };
+const dm = d => d ? d.slice(8) + '/' + d.slice(5, 7) : '';
+const pad = n => ('00' + n).slice(-3);
+const dg = s => String(s || '').replace(/\D/g, '');
+const nm = s => { const d = dg(s); return d ? parseInt(d, 10) : NaN; };
+const num = id => parseFloat($(id)?.value);
+const fa = id => S.farmers.find(x => x.id === id);
+const ca = i => S.customers.find(x => x.i === i);
+const fl = s => {
+  const n = nm(s);
+  return isNaN(n) ? null : (S.farmers.find(x => nm(x.id) === n) || null);
+};
+const findFarmerByQuery = q => {
+  const v = String(q || '').trim();
+  if (!v) return null;
+  const byId = fl(v);
+  if (byId) return byId;
+  const low = v.toLowerCase();
+  if (low.length < 2) return null;
+  return S.farmers.find(x => (x.name || '').toLowerCase().includes(low)) || null;
+};
+const ty = (c, s) => c[s + 't'] || 'r';
+const bt = () => 'B001 ' + (S.bb[0]?.name || 'Bulk Buyer');
+const paused = c => !!(c.pf && c.pt && D() >= c.pf && D() <= c.pt);
+const R = (t, s) => S.log.filter(r => r.d === D() && (!t || r.t === t) && (!s || r.s === s));
+const skipped = (c, s) => R('skip', s).some(r => r.c === c.i);
+const route = s => (S.rt[s] || []).map(ca).filter(Boolean);
+const su = (a, k) => a.reduce((x, r) => x + (+r[k] || 0), 0);
+const am = a => a.reduce((x, r) => x + r.l * r.r, 0);
+
+function creamCalc(r) {
+  const crR = r.crR !== undefined ? r.crR : S.creamRate;
+  const smR = r.smR !== undefined ? r.smR : S.smMilkRate;
+  const bpR = r.bpR !== undefined ? r.bpR : S.butterRate;
+  const income = (+r.cw || 0) * crR + (+r.sm || 0) * smR;
+  const payable = (+r.bp || 0) * bpR;
+  return { income, payable, net: income - payable, crR, smR, bpR };
+}
+
+const reqKey = s => D() + '_' + s;
+const getEstReq = s => {
+  const v = S.estReq && S.estReq[reqKey(s)];
+  return (v !== undefined && v !== null && v !== '' && +v >= 0) ? +v : null;
+};
+const reqBy = s => {
+  let r = 0, q = 0;
+  route(s).forEach(c => {
+    if (paused(c)) return;
+    const l = +c[s] || 0;
+    if (ty(c, s) === 's') q += l; else r += l;
+  });
+  const planTot = r + q;
+  const est = getEstReq(s);
+  return { r, q, planTot, est, tot: est !== null ? est : planTot };
+};
+
+function saveEstReq() {
+  const val = $('estReqIn')?.value;
+  if (val === '' || val === undefined || val === null) {
+    delete S.estReq[reqKey(sess)];
+    save();
+    toast('Using route plan required');
+  } else {
+    const n = parseFloat(val);
+    if (!(n >= 0)) { toast('Enter valid litres', true); return; }
+    S.estReq[reqKey(sess)] = n;
+    save();
+    toast(`Estimated Required saved: ${f(n)} L`);
+  }
+  render();
+}
+function clearEstReq() {
+  delete S.estReq[reqKey(sess)];
+  save();
+  toast('Cleared estimated required');
+  render();
+}
+
+function toast(t, bad) {
+  const el = $('toast');
+  if (!el) return;
+  el.textContent = t;
+  el.className = 'show' + (bad ? ' bad' : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.className = ''; }, 2400);
+}
+
+const field = (id, l, v, st, ph) =>
+  `<div class="fld"><label>${l}</label><input id="${id}" type="number" inputmode="decimal" step="${st || 'any'}" placeholder="${ph || ''}" value="${v === undefined || v === null ? '' : v}"></div>`;
+const stpr = (id, v, step) =>
+  `<div class="stp"><button onclick="stp('${id}',-${step})">−</button><input id="${id}" type="number" inputmode="decimal" step="any" value="${v}"><button onclick="stp('${id}',${step})">+</button></div>`;
+const tpr = (id, v) =>
+  `<input type="hidden" id="${id}" value="${v}"><div class="row" style="margin-top:6px"><button id="${id}r" class="${v === 'r' ? 'on' : ''}" onclick="tp('${id}','r')">Regular</button><button id="${id}s" class="${v === 's' ? 'on' : ''}" onclick="tp('${id}','s')">Special</button></div>`;
+
+function stp(id, d) {
+  const e = $(id);
+  e.value = Math.max(0, Math.round(((parseFloat(e.value) || 0) + d) * 100) / 100);
+}
+function tp(id, v) {
+  $(id).value = v;
+  $(id + 'r').className = v === 'r' ? 'on' : '';
+  $(id + 's').className = v === 's' ? 'on' : '';
+}
+function tgl(id) {
+  const e = $(id);
+  if (e) e.style.display = e.style.display === 'none' ? 'block' : 'none';
+}
+
+function setSess(s) { sess = s; render(); }
+function go(v) {
+  confirmResetAll = 0;
+  if (v !== V) {
+    if (['detail', 'editrec', 'editf', 'editc'].includes(v)) PV = V;
+    else PV = 'home';
+  }
+  V = v;
+  CF = 0;
+  render();
+  window.scrollTo(0, 0);
+}
+function goBack() {
+  if (V === 'editf') return go('farmers');
+  if (V === 'editc') return go('customers');
+  if (V === 'detail' || V === 'editrec') return go(PV || 'home');
+  go('home');
+}
+
 function add(r) {
   r.i = Date.now() * 1000 + Math.floor(Math.random() * 1000);
   r.d = D();
