@@ -283,6 +283,9 @@ const prevDay = ds => {
 function seedSampleData() {
   const todayStr = td();
   const yestStr = prevDay(todayStr);
+  const extraL = su(Sells.filter(r => r.od), 'l');
+  const creamSmL = su(C, 'sm');
+  const leftoverL = su(B, 'l') - su(Sells, 'l') - su(Bulks, 'l') - creamSmL;
   S = def();
   S.farmers = [
     { id: 'F001', name: 'Ramesh', phone: '9848011111' },
