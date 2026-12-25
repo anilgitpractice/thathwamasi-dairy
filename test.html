@@ -216,7 +216,7 @@ const def = () => ({
 let S = def();
 let V = 'home', PV = 'home';
 let sess = new Date().getHours() >= 12 ? 'e' : 'm';
-let DT = null, EI = null, EF = 0, CF = 0, BK = 'f', BCOMB = 1, P1 = '', P2 = '';
+let DT = null, EI = null, EF = 0, CF = 0, BK = 'f', P1 = '', P2 = '';
 let BKS = [], DTS = [], PREL = '';
 let autoSaveTimer = null, toastTimer = null, jt = null;
 let sellTypeOv = {};
@@ -784,34 +784,17 @@ function bills() {
       g[k] = g[k] || { t: { k: 'f', id: r.f }, n: '#' + r.f + ' ' + (fa(r.f) || { name: '?' }).name, l: 0, rl: 0, sl: 0, a: 0 };
       g[k].l += r.l; g[k].a += r.l * r.r;
     });
-    const bsPay = a.filter(r => r.t === 'butter_sell').reduce((x, r) => x + (+r.q || 0) * (+r.buyR || S.butterRate || 550), 0);
-    const crPay = a.filter(r => r.t === 'cream').reduce((x, r) => x + creamCalc(r).payable, 0);
-    if (bsPay + crPay > 0) {
-      g['CC_PAY'] = { t: { k: 'b', id: 'CC' }, n: 'Cream Center (Butter Pay)', l: 0, rl: 0, sl: 0, a: bsPay + crPay };
-    }
   } else {
     a.filter(r => r.t === 'sell' || r.t === 'bulk').forEach(r => {
       const cObj = r.t === 'sell' ? (ca(r.c) || { n: r.name || 'One-time', cid: '' }) : null;
       const k = r.t === 'sell' ? (r.c ? 'c' + r.c : 'od_' + (r.name || 'walkin')) : 'bB001';
-      g[k] = g[k] || { t: r.t === 'sell' ? { k: 'c', id: r.c } : { k: 'b', id: 'B001' }, n: r.t === 'sell' ? ((cObj.cid ? '#' + cObj.cid + ' ' : '') + cObj.n) : bt() + ' (bulk)', l: 0, rl: 0, sl: 0, bAmt: 0, a: 0 };
+      g[k] = g[k] || { t: r.t === 'sell' ? { k: 'c', id: r.c } : { k: 'b', id: 'B001' }, n: r.t === 'sell' ? ((cObj.cid ? '#' + cObj.cid + ' ' : '') + cObj.n) : bt() + ' (bulk)', l: 0, rl: 0, sl: 0, a: 0 };
       g[k].l += r.l; g[k].a += r.l * r.r;
-      if (r.t === 'sell') { if ((r.y || 'r') === 's') g[k].sl += r.l; else g[k].rl += r.l; }
-    });
-    a.filter(r => r.t === 'butter_sell').forEach(r => {
-      const amt = (+r.q || 0) * (+r.r || S.butterSellRate || 650);
-      const ck = r.c ? 'c' + r.c : 'od_' + (r.name || 'walkin');
-      if (BCOMB && g[ck]) {
-        g[ck].a += amt; g[ck].bAmt = (g[ck].bAmt || 0) + amt;
-      } else {
-        const bk = 'bt_' + (r.c || r.name || 'walkin');
-        g[bk] = g[bk] || { t: { k: 'c', id: r.c || 0 }, n: (r.name || 'Walk-in') + ' (Butter)', l: 0, rl: 0, sl: 0, bAmt: 0, a: 0 };
-        g[bk].a += amt; g[bk].bAmt = (g[bk].bAmt || 0) + amt;
+      if (r.t === 'sell') {
+        if ((r.y || 'r') === 's') g[k].sl += r.l;
+        else g[k].rl += r.l;
       }
     });
-    const crRecv = a.filter(r => r.t === 'cream').reduce((x, r) => x + creamCalc(r).income, 0);
-    if (crRecv > 0) {
-      g['CC_RECV'] = { t: { k: 'b', id: 'CC' }, n: 'Cream Center (Cream + Small Milk)', l: 0, rl: 0, sl: 0, a: crRecv };
-    }
   }
   return g;
 }
@@ -1402,14 +1385,9 @@ function render() {
       const safeName = esc(x.n).replace(/'/g, '');
       const tLbl = BK === 'f' ? 'Farmer' : 'Customer';
       const splitTxt = (BK === 'c' && (x.rl > 0 || x.sl > 0)) ? `Reg: ${f(x.rl)} L · Spec: ${f(x.sl)} L` : '';
-      const bTxt = (x.bAmt > 0) ? ` · Butter: ${rs(x.bAmt)}` : '';
-      return `<div class="li"><div style="flex:1;cursor:pointer" onclick="opB(${i})"><b>${esc(x.n)}</b><div class="m">${x.l > 0 ? f(x.l) + ' L' : 'Settlement'}${splitTxt ? ` (${splitTxt})` : ''}${bTxt} · tap for report</div></div><div style="text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:4px"><b>${rs(x.a)}</b><div style="display:flex;gap:4px"><button class="x sq" style="border-color:var(--sky);color:var(--sky)" onclick="shareBillCard('${safeName}',${x.l},${x.a},'${pStr}','${tLbl}',${!!p})">Card</button><button class="x sq" style="border-color:#1faa59;color:#1faa59" onclick="waShareBill('${safeName}',${x.l},${x.a},'${pStr}','${tLbl}','${splitTxt}')">WA</button><button class="${p ? '' : 'p'}" style="padding:5px 10px;width:auto;font-size:12px" onclick="pd(${i})">${p ? '✓ Paid' : (BK === 'f' ? 'Pay' : 'Recv')}</button></div></div></div>`;
+      return `<div class="li"><div style="flex:1;cursor:pointer" onclick="opB(${i})"><b>${esc(x.n)}</b><div class="m">${f(x.l)} L${splitTxt ? ` (${splitTxt})` : ''} · tap for report</div></div><div style="text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:4px"><b>${rs(x.a)}</b><div style="display:flex;gap:4px"><button class="x sq" style="border-color:var(--sky);color:var(--sky)" onclick="shareBillCard('${safeName}',${x.l},${x.a},'${pStr}','${tLbl}',${!!p})">Card</button><button class="x sq" style="border-color:#1faa59;color:#1faa59" onclick="waShareBill('${safeName}',${x.l},${x.a},'${pStr}','${tLbl}','${splitTxt}')">WA</button><button class="${p ? '' : 'p'}" style="padding:5px 10px;width:auto;font-size:12px" onclick="pd(${i})">${p ? '✓ Paid' : (BK === 'f' ? 'Pay' : 'Recv')}</button></div></div></div>`;
     }).join('');
-    o += `<div class="card">
-      <div class="row"><button class="${BK === 'f' ? 'on' : ''}" onclick="BK='f';render()">Farmers (Pay)</button><button class="${BK === 'c' ? 'on' : ''}" onclick="BK='c';render()">Customers (Collect)</button></div>
-      ${BK === 'c' ? `<div class="row" style="margin-bottom:8px"><button class="${BCOMB ? 'on' : ''}" onclick="BCOMB=1;render()">Milk + Butter Combined</button><button class="${!BCOMB ? 'on' : ''}" onclick="BCOMB=0;render()">Separate Butter</button></div>` : ''}
-      ${per()}
-    </div>
+    o += `<div class="card"><div class="row"><button class="${BK === 'f' ? 'on' : ''}" onclick="BK='f';render()">Farmers (Pay)</button><button class="${BK === 'c' ? 'on' : ''}" onclick="BK='c';render()">Customers (Collect)</button></div>${per()}</div>
     <div class="card"><div class="row" style="margin:0"><div><div class="m">Litres</div><div class="big">${f(tl)}</div></div><div><div class="m">Total</div><div class="big">${rs(ta)}</div></div><div><div class="m">${BK === 'f' ? 'To Pay' : 'To Collect'}</div><div class="big ${ta - tp > 0 ? 'no' : 'ok'}">${rs(ta - tp)}</div></div></div></div>
     <div class="card">${rows || '<div class="m">No records in this period.</div>'}</div>`;
   }
