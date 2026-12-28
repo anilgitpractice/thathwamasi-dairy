@@ -230,6 +230,7 @@ const def = () => ({
   rt: { m: [], e: [] },
   ov: {},
   estReq: {},
+  noMilkOv: {},
   bb: [{ id: 'B001', name: 'Bulk Buyer' }],
   log: [],
   rate: 55,
@@ -286,6 +287,7 @@ function load(j) {
   S = Object.assign(def(), j || {});
   if (!S.rt) S.rt = { m: S.customers.filter(c => +c.m > 0).map(c => c.i), e: S.customers.filter(c => +c.e > 0).map(c => c.i) };
   if (!S.estReq || typeof S.estReq !== 'object') S.estReq = {};
+  if (!S.noMilkOv || typeof S.noMilkOv !== 'object') S.noMilkOv = {};
   if (!Array.isArray(S.bb) || !S.bb.length) S.bb = [{ id: 'B001', name: 'Bulk Buyer' }];
   else S.bb = [{ id: 'B001', name: S.bb[0].name || 'Bulk Buyer' }];
   if (!S.brate || S.brate === 50) S.brate = 58;
@@ -416,6 +418,26 @@ const route = s => (S.rt[s] || []).map(ca).filter(Boolean);
 const su = (a, k) => a.reduce((x, r) => x + (+r[k] || 0), 0);
 const am = a => a.reduce((x, r) => x + r.l * r.r, 0);
 const getNoMilkRate = () => (S.noMilkRate !== undefined && S.noMilkRate !== null && +S.noMilkRate >= 0) ? +S.noMilkRate : 55;
+const nmOvKey = s => D() + '_' + s;
+const getNoMilkL = (s, rawL) => {
+  const v = S.noMilkOv && S.noMilkOv[nmOvKey(s)];
+  return (v !== undefined && v !== null && v !== '' && +v >= 0) ? +v : rawL;
+};
+function saveNoMilkOv() {
+  const val = $('nm_qty_in')?.value;
+  if (val === '' || val === undefined || val === null) {
+    delete S.noMilkOv[nmOvKey(sess)];
+    save();
+    toast('Using auto No Milk litres');
+  } else {
+    const n = parseFloat(val);
+    if (!(n >= 0)) { toast('Enter valid litres', true); return; }
+    S.noMilkOv[nmOvKey(sess)] = n;
+    save();
+    toast(`Ad-hoc Skip (No Milk) updated: ${f(n)} L`);
+  }
+  render();
+}
 
 function creamCalc(r) {
   const crR = r.crR !== undefined ? r.crR : S.creamRate;
@@ -1116,13 +1138,13 @@ function render() {
       <div class="row">
         <div><div class="m">Collected</div><div class="big">${f(col)} L</div></div>
         <div><div class="m">Delivered</div><div class="big ok">${f(delv)} L</div></div>
-        <div><div class="m">No Milk</div><div class="big no">${skipRows.length} · ${f(skipL)} L</div></div>
+        <div><div class="m">Ad-hoc Skip</div><div class="big no">${skipRows.length} · ${f(getNoMilkL(sess, skipL))} L</div></div>
       </div>
       <div class="row" style="margin-top:4px;padding-top:6px;border-top:1px solid rgba(76,197,138,.25)">
         <div><div class="m">Bulk Sell</div><div style="font-weight:800;font-size:15px">${f(bulkL)} L · ${rs(bulkAmt)}</div></div>
         <div><div class="m">Cream / Small / Butter</div><div style="font-weight:800;font-size:14px">${f(crW)}kg · ${f(smL)}L · ${f(bpKg)}kg</div></div>
       </div>
-      <div class="m">No Milk IDs: <b>${skipIds || 'None'}</b></div>
+      <div class="m">Ad-hoc Skip IDs: <b>${skipIds || 'None'}</b></div>
     </button>
 
     <div class="row">
@@ -1440,8 +1462,12 @@ function render() {
           <button onclick="window.print()">Print / PDF</button>
         </div>
         <div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--bd)">
-          <div style="display:flex;justify-content:space-between;align-items:center"><b>No Milk (Today's Skips)</b><span class="pill">${skipList.length} · ${f(skipL)} L · ${rs(skipL * nmRate)}</span></div>
+          <div style="display:flex;justify-content:space-between;align-items:center"><b>Ad-hoc Skip (Today's Skips)</b><span class="pill">${skipList.length} · ${f(getNoMilkL(s, skipL))} L · ${rs(getNoMilkL(s, skipL) * nmRate)}</span></div>
           ${cList(skipList)}
+          ${s === sess ? `<div class="row no-print" style="margin-top:8px;align-items:flex-end">
+            <div class="fld" style="margin:0"><label>Admin Override Skip L (${SN[s]})</label><input id="nm_qty_in" type="number" inputmode="decimal" step="0.5" placeholder="Auto: ${f(skipL)}" value="${S.noMilkOv[nmOvKey(s)] ?? ''}"></div>
+            <button onclick="saveNoMilkOv()">Save L</button>
+          </div>` : ''}
         </div>
         <div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--bd)">
           <div style="display:flex;justify-content:space-between;align-items:center"><b>Planned No Milk (Paused)</b><span class="pill s">${pauseList.length} · ${f(pauseL)} L</span></div>
@@ -1461,28 +1487,50 @@ function render() {
   if (V === 'summaries') {
     const startD = shiftDays(D(), -(sumPeriod - 1));
     const win = S.log.filter(r => r.d >= startD && r.d <= D());
-    const colL = su(win.filter(r => r.t === 'buy'), 'l');
-    const colAmt = am(win.filter(r => r.t === 'buy'));
-    const crRecv = win.filter(r => r.t === 'cream').reduce((x, r) => x + creamCalc(r).income, 0);
-    const crPay = win.filter(r => r.t === 'cream').reduce((x, r) => x + creamCalc(r).payable, 0);
-    const sellL = su(win.filter(r => r.t === 'sell'), 'l');
-    const sellAmt = am(win.filter(r => r.t === 'sell'));
+
+    // Collection Summary data (Farmers + V.Madhu cream centre)
+    const fMap = {};
+    win.filter(r => r.t === 'buy').forEach(r => {
+      const p = fa(r.f) || { id: r.f, name: '?' };
+      const x = fMap[r.f] = fMap[r.f] || { id: r.f, name: p.name, mL: 0, eL: 0, amt: 0 };
+      if (r.s === 'm') x.mL += r.l; else x.eL += r.l;
+      x.amt += r.l * r.r;
+    });
+    const fRows = Object.values(fMap).sort((a, b) => a.id.localeCompare(b.id));
+    const totFL = fRows.reduce((s, x) => s + x.mL + x.eL, 0);
+    const totFAmt = fRows.reduce((s, x) => s + x.amt, 0);
+
+    const crEntries = win.filter(r => r.t === 'cream');
+    let crRecv = 0, crPay = 0, crW = 0, crSm = 0, crBp = 0;
+    crEntries.forEach(r => {
+      const cc = creamCalc(r);
+      crRecv += cc.income; crPay += cc.payable;
+      crW += (+r.cw || 0); crSm += (+r.sm || 0); crBp += (+r.bp || 0);
+    });
+
+    // Sales Summary data (Customers + Butter + Bulk)
+    const cMap = {};
+    win.filter(r => r.t === 'sell').forEach(r => {
+      const cObj = ca(r.c) || { i: 0, cid: '', n: r.name || 'Walk-in' };
+      const key = r.c ? 'c_' + r.c : 'w_' + (r.name || 'walkin');
+      const x = cMap[key] = cMap[key] || { cid: cObj.cid, name: cObj.n, mL: 0, eL: 0, bKg: 0, amt: 0 };
+      if (r.s === 'm') x.mL += r.l; else x.eL += r.l;
+      x.amt += r.l * r.r;
+    });
+    win.filter(r => r.t === 'butter_sell').forEach(r => {
+      const key = r.c ? 'c_' + r.c : 'w_' + (r.name || 'walkin');
+      const kg = +r.q || 0;
+      const amt = kg * (+r.r || S.butterSellRate || 650);
+      const x = cMap[key] = cMap[key] || { cid: ca(r.c)?.cid || '', name: ca(r.c)?.n || r.name || 'Walk-in', mL: 0, eL: 0, bKg: 0, amt: 0 };
+      x.bKg += kg;
+      x.amt += amt;
+    });
+    const cRows = Object.values(cMap).sort((a, b) => (a.cid || a.name).localeCompare(b.cid || b.name));
+    const totCL = cRows.reduce((s, x) => s + x.mL + x.eL, 0);
+    const totCBKg = cRows.reduce((s, x) => s + x.bKg, 0);
+    const totCAmt = cRows.reduce((s, x) => s + x.amt, 0);
     const bulkL = su(win.filter(r => r.t === 'bulk'), 'l');
     const bulkAmt = am(win.filter(r => r.t === 'bulk'));
-    const bsKg = win.filter(r => r.t === 'butter_sell').reduce((x, r) => x + (+r.q || 0), 0);
-    const bsAmt = win.filter(r => r.t === 'butter_sell').reduce((x, r) => x + (+r.q || 0) * (+r.r || S.butterSellRate || 650), 0);
-    const bsCost = win.filter(r => r.t === 'butter_sell').reduce((x, r) => x + (+r.q || 0) * (+r.buyR || S.butterRate || 550), 0);
-
-    const byDate = {};
-    win.forEach(r => {
-      const x = byDate[r.d] = byDate[r.d] || { colL: 0, colAmt: 0, crRecv: 0, crPay: 0, sellL: 0, sellAmt: 0, bulkL: 0, bulkAmt: 0, bsKg: 0, bsAmt: 0 };
-      if (r.t === 'buy') { x.colL += r.l; x.colAmt += r.l * r.r; }
-      if (r.t === 'cream') { const cc = creamCalc(r); x.crRecv += cc.income; x.crPay += cc.payable; }
-      if (r.t === 'sell') { x.sellL += r.l; x.sellAmt += r.l * r.r; }
-      if (r.t === 'bulk') { x.bulkL += r.l; x.bulkAmt += r.l * r.r; }
-      if (r.t === 'butter_sell') { x.bsKg += (+r.q || 0); x.bsAmt += (+r.q || 0) * (+r.r || S.butterSellRate || 650); }
-    });
-    const dates = Object.keys(byDate).sort().reverse();
 
     o += `<div class="card">
       <h2><span>Period Summaries</span><span class="pill">${dm(startD)}–${dm(D())}</span></h2>
@@ -1498,23 +1546,36 @@ function render() {
     if (sumTab === 'col') {
       o += `<div class="card ok-b">
         <div class="row" style="margin:0">
-          <div><div class="m">Farmers Milk</div><div class="big">${f(colL)} L</div><div class="m">${rs(colAmt)}</div></div>
-          <div><div class="m">${CREAM_CENTRE_NAME} Recv</div><div class="big ok">${rs(crRecv)}</div><div class="m">Butter Pay: ${rs(crPay)}</div></div>
+          <div><div class="m">Farmers Milk</div><div class="big">${f(totFL)} L</div></div>
+          <div><div class="m">Total Payment</div><div class="big no">${rs(totFAmt)}</div></div>
         </div>
+        <div class="m" style="margin-top:6px">${CREAM_CENTRE_NAME}: Recv <b class="ok">${rs(crRecv)}</b> (Cream ${f(crW)}kg, Small ${f(crSm)}L) · Butter Pay <b class="no">${rs(crPay)}</b> (${f(crBp)}kg)</div>
       </div>
-      <div class="card"><h2>Day-wise Collection</h2><table><tr><th>Date</th><th>Farmers L</th><th>Pay ₹</th><th>Cream Recv</th></tr>${dates.map(dt2 => { const x = byDate[dt2]; return `<tr><td>${dm(dt2)}</td><td>${f(x.colL)}</td><td class="no">${rs(x.colAmt)}</td><td class="ok">${rs(x.crRecv)}</td></tr>`; }).join('') || '<tr><td colspan="4" class="m">No data</td></tr>'}</table></div>`;
+      <div class="card">
+        <h2><span>Farmers Collection Details (${fRows.length})</span></h2>
+        <table>
+          <tr><th>Farmer</th><th>Morn L</th><th>Eve L</th><th>Total L</th><th>Pay ₹</th></tr>
+          ${fRows.map(x => `<tr><td>${esc(x.id)} ${esc(x.name)}</td><td>${f(x.mL)}</td><td>${f(x.eL)}</td><td><b>${f(x.mL + x.eL)}</b></td><td class="no"><b>${rs(x.amt)}</b></td></tr>`).join('') || '<tr><td colspan="5" class="m">No farmer records</td></tr>'}
+          <tr style="background:var(--card2)"><td><b>Total</b></td><td><b>${f(fRows.reduce((s,x)=>s+x.mL,0))}</b></td><td><b>${f(fRows.reduce((s,x)=>s+x.eL,0))}</b></td><td><b>${f(totFL)}</b></td><td class="no"><b>${rs(totFAmt)}</b></td></tr>
+        </table>
+      </div>`;
     } else {
       o += `<div class="card ok-b">
         <div class="row" style="margin:0">
-          <div><div class="m">Customers Milk</div><div class="big ok">${f(sellL)} L</div><div class="m">${rs(sellAmt)}</div></div>
-          <div><div class="m">Bulk + Butter</div><div class="big ok">${rs(bulkAmt + bsAmt)}</div><div class="m">Bulk ${f(bulkL)}L · Butter ${f(bsKg)}kg</div></div>
+          <div><div class="m">Customers Milk</div><div class="big ok">${f(totCL)} L</div><div class="m">Butter: ${f(totCBKg)} kg</div></div>
+          <div><div class="m">Total Sales</div><div class="big ok">${rs(totCAmt + bulkAmt)}</div><div class="m">Bulk: ${f(bulkL)}L (${rs(bulkAmt)})</div></div>
         </div>
-        <div class="m" style="margin-top:6px">Butter Cost: <b class="no">${rs(bsCost)}</b></div>
       </div>
-      <div class="card"><h2>Day-wise Sales</h2><table><tr><th>Date</th><th>Cust L</th><th>Bulk ₹</th><th>Butter ₹</th></tr>${dates.map(dt2 => { const x = byDate[dt2]; return `<tr><td>${dm(dt2)}</td><td>${f(x.sellL)}</td><td class="ok">${rs(x.bulkAmt)}</td><td class="ok">${rs(x.bsAmt)}</td></tr>`; }).join('') || '<tr><td colspan="4" class="m">No data</td></tr>'}</table></div>`;
+      <div class="card">
+        <h2><span>Customers Sales Details (${cRows.length})</span></h2>
+        <table>
+          <tr><th>Customer</th><th>Morn L</th><th>Eve L</th><th>Butter kg</th><th>Total ₹</th></tr>
+          ${cRows.map(x => `<tr><td>${x.cid ? '#' + esc(x.cid) + ' ' : ''}${esc(x.name)}</td><td>${f(x.mL)}</td><td>${f(x.eL)}</td><td>${x.bKg ? '<b>' + f(x.bKg) + '</b>' : '-'}</td><td class="ok"><b>${rs(x.amt)}</b></td></tr>`).join('') || '<tr><td colspan="5" class="m">No customer sales</td></tr>'}
+          <tr style="background:var(--card2)"><td><b>Total</b></td><td><b>${f(cRows.reduce((s,x)=>s+x.mL,0))}</b></td><td><b>${f(cRows.reduce((s,x)=>s+x.eL,0))}</b></td><td><b>${f(totCBKg)}</b></td><td class="ok"><b>${rs(totCAmt)}</b></td></tr>
+        </table>
+      </div>`;
     }
   }
-
   if (V === 'farmers') {
     const q = fSearch.trim().toLowerCase();
     const fList = S.farmers.map((x, ix) => ({ x, ix })).filter(({ x }) => !q || x.id.toLowerCase().includes(q) || x.name.toLowerCase().includes(q) || (x.phone || '').includes(q));
@@ -1606,9 +1667,10 @@ function render() {
             ...route('m').filter(c => +c.m > 0 && skipped(c, 'm')).map(c => ({ q: +c.m })),
             ...route('e').filter(c => +c.e > 0 && skipped(c, 'e')).map(c => ({ q: +c.e }))
           ];
-      const noMilkL = s
+      const rawNoMilkL = s
         ? skipList.reduce((x, c) => x + (+c[s] || 0), 0)
         : skipList.reduce((x, c) => x + c.q, 0);
+      const noMilkL = s ? getNoMilkL(s, rawNoMilkL) : (getNoMilkL('m', route('m').filter(c => +c.m > 0 && skipped(c, 'm')).reduce((x, c) => x + (+c.m || 0), 0)) + getNoMilkL('e', route('e').filter(c => +c.e > 0 && skipped(c, 'e')).reduce((x, c) => x + (+c.e || 0), 0)));
       const milkAmt = am(Sells);
       const bulkAmt = am(Bulks);
       const butterSaleAmt = ButterSells.reduce((x, r) => x + (+r.q || 0) * (+r.r || S.butterSellRate || 650), 0);
@@ -1666,13 +1728,7 @@ function render() {
         ${rw('Small Milk ₹', 'smAmt', rs, 'ok')}
         ${rw('Butter Sales ₹', 'butterSaleAmt', rs, 'ok')}
         <tr style="background:var(--ac2)"><td><b>Total Sales ₹</b></td><td class="ok"><b>${rs(m.totSales)}</b></td><td class="ok"><b>${rs(e.totSales)}</b></td><td class="ok"><b>${rs(d.totSales)}</b></td></tr>
-        ${rw('No Milk L', 'noMilkL', f)}
-        <tr style="background:var(--bad-bg)"><td><b>No Milk Loss ₹ (₹${nmRate}/L)</b></td><td class="no">${rs(m.noMilkAmt)}</td><td class="no">${rs(e.noMilkAmt)}</td><td class="no"><b>${rs(d.noMilkAmt)}</b></td></tr>
       </table>
-      <div class="row" style="margin-top:10px;align-items:flex-end">
-        <div class="fld" style="margin:0"><label>No Milk Rate (₹/L) — Admin</label><input id="nm_rate_in" type="number" inputmode="decimal" value="${nmRate}"></div>
-        <button onclick="saveNoMilkRate()">Update Rate</button>
-      </div>
       <div class="card ${d.netPL >= 0 ? 'ok-b' : 'bad-b'}" style="margin:10px 0 0;padding:10px 12px">
         <div class="m">Day-wise Loss (Session split)</div>
         <div style="font-size:13.5px;margin-top:4px">
@@ -1684,7 +1740,7 @@ function render() {
         </div>
       </div>
     </div>
-    <div class="card"><h2>Backup &amp; Export</h2><div class="row"><button class="p" onclick="bkp()">WhatsApp Backup</button><button onclick="expCSV()">Full Day CSV</button></div><div class="row"><button onclick="expCSV('m')">Morning CSV</button><button onclick="expCSV('e')">Evening CSV</button></div><div class="row"><button onclick="bk()">Show JSON</button><button onclick="rst()">Restore JSON</button></div><textarea id="bt" placeholder="Paste backup JSON here to restore..."></textarea></div>
+    <div class="card"><h2>Backup &amp; Export</h2><div class="row"><button class="p" onclick="bkp()">WhatsApp Backup</button><button onclick="expCSV()">Full Day CSV</button></div><div class="row"><button onclick="bk()">Show JSON</button><button onclick="rst()">Restore JSON</button></div><textarea id="bt" placeholder="Paste backup JSON here to restore..."></textarea></div>
     <div class="card bad-b"><h2>Clear / Reset Data</h2><div class="m" style="margin-bottom:8px">Remove restored or test data from this device and reset to clean seed records.</div><button class="d" onclick="clearRestoredOrAll()">${confirmResetAll ? 'Tap again to confirm clear & reset' : 'Clear Restored / Reset Data'}</button></div>`;
   }
 
@@ -1705,32 +1761,64 @@ function render() {
     if (!P1) sp('m');
     const T = DT;
     if (T.k === 'cc') {
+      const isPay = T.id === 'pay';
       const crList = S.log.filter(r => r.t === 'cream' && r.d >= P1 && r.d <= P2);
       const bsList = S.log.filter(r => r.t === 'butter_sell' && r.d >= P1 && r.d <= P2);
-      let recv = 0, pay = 0;
-      crList.forEach(r => { const cc = creamCalc(r); recv += cc.income; pay += cc.payable; });
-      bsList.forEach(r => { pay += (+r.q || 0) * (+r.buyR || S.butterRate || 550); });
-      o += `<div class="card"><h2>${CREAM_CENTRE_NAME}</h2><div class="m">Period: ${dm(P1)}–${dm(P2)}</div><div class="row" style="margin-top:8px"><div class="card ok-b" style="margin:0;padding:10px"><div class="m">Receive</div><div class="big ok">${rs(recv)}</div></div><div class="card bad-b" style="margin:0;padding:10px"><div class="m">Pay</div><div class="big no">${rs(pay)}</div></div></div></div>
-      <div class="card"><h2>Cream &amp; Butter Entries</h2>${list(crList.slice().reverse())}</div>
-      <div class="card"><h2>Butter Sales (Cost)</h2>${list(bsList.slice().reverse())}</div>`;
+      if (isPay) {
+        let totPay = 0;
+        const rows = [];
+        crList.forEach(r => {
+          const cc = creamCalc(r);
+          if (+r.bp > 0) {
+            const amt = (+r.bp || 0) * cc.bpR;
+            totPay += amt;
+            rows.push(`<tr><td>${dm(r.d)} ${SN[r.s][0]}</td><td>Cream Butter</td><td>${f(r.bp)} kg</td><td>₹${cc.bpR}</td><td class="no"><b>${rs(amt)}</b></td></tr>`);
+          }
+        });
+        bsList.forEach(r => {
+          const kg = +r.q || 0, br = +r.buyR || S.butterRate || 550, amt = kg * br;
+          totPay += amt;
+          rows.push(`<tr><td>${dm(r.d)} ${SN[r.s][0]}</td><td>Order Butter</td><td>${f(kg)} kg</td><td>₹${br}</td><td class="no"><b>${rs(amt)}</b></td></tr>`);
+        });
+        o += `<div class="card bad-b"><h2>${CREAM_CENTRE_NAME} — Pay</h2><div class="m">Period: ${dm(P1)}–${dm(P2)}</div><div class="big no" style="margin-top:6px">Total Payable: ${rs(totPay)}</div></div>
+        <div class="card"><table><tr><th>Date</th><th>Item</th><th>Qty</th><th>Rate</th><th>Pay ₹</th></tr>${rows.join('') || '<tr><td colspan="5" class="m">No payable records</td></tr>'}</table></div>`;
+      } else {
+        let totRecv = 0;
+        const rows = [];
+        crList.forEach(r => {
+          const cc = creamCalc(r);
+          if (+r.cw > 0) { const a = (+r.cw || 0) * cc.crR; totRecv += a; rows.push(`<tr><td>${dm(r.d)} ${SN[r.s][0]}</td><td>Cream</td><td>${f(r.cw)} kg</td><td>₹${cc.crR}</td><td class="ok"><b>${rs(a)}</b></td></tr>`); }
+          if (+r.sm > 0) { const a = (+r.sm || 0) * cc.smR; totRecv += a; rows.push(`<tr><td>${dm(r.d)} ${SN[r.s][0]}</td><td>Small Milk</td><td>${f(r.sm)} L</td><td>₹${cc.smR}</td><td class="ok"><b>${rs(a)}</b></td></tr>`); }
+        });
+        o += `<div class="card ok-b"><h2>${CREAM_CENTRE_NAME} — Receive</h2><div class="m">Period: ${dm(P1)}–${dm(P2)}</div><div class="big ok" style="margin-top:6px">Total Receivable: ${rs(totRecv)}</div></div>
+        <div class="card"><table><tr><th>Date</th><th>Item</th><th>Qty</th><th>Rate</th><th>Recv ₹</th></tr>${rows.join('') || '<tr><td colspan="5" class="m">No receivable records</td></tr>'}</table></div>`;
+      }
     } else {
       let ttl, ph = '', idx = -1;
       if (T.k === 'f') { const x = fa(T.id) || { name: '?' }; ttl = '#' + T.id + ' ' + x.name; ph = x.phone || ''; idx = S.farmers.findIndex(y => y.id === T.id); }
       else if (T.k === 'c') { const x = ca(T.id) || { n: '?', cid: '' }; ttl = (x.cid ? '#' + x.cid + ' ' : '') + x.n; ph = x.phone || ''; idx = S.customers.findIndex(y => y.i === T.id); }
       else ttl = bt() + ' (bulk)';
-      const mt = r => T.k === 'f' ? (r.t === 'buy' && r.f === T.id) : T.k === 'c' ? (r.t === 'sell' && r.c === T.id) : r.t === 'bulk';
+      const mt = r => T.k === 'f' ? (r.t === 'buy' && r.f === T.id) : T.k === 'c' ? ((r.t === 'sell' || r.t === 'butter_sell') && r.c === T.id) : r.t === 'bulk';
       const al = S.log.filter(mt), pr = al.filter(r => r.d >= P1 && r.d <= P2), dy = {};
-      pr.forEach(r => { const x = dy[r.d] = dy[r.d] || { m: 0, e: 0, a: 0 }; x[r.s] += r.l; x.a += r.l * r.r; });
-      const dk = Object.keys(dy).sort(); let tm = 0, te = 0, ta = 0; dk.forEach(k => { tm += dy[k].m; te += dy[k].e; ta += dy[k].a; });
+      pr.forEach(r => {
+        const x = dy[r.d] = dy[r.d] || { m: 0, e: 0, bKg: 0, bAmt: 0, a: 0 };
+        if (r.t === 'butter_sell') {
+          const kg = +r.q || 0, amt = kg * (+r.r || S.butterSellRate || 650);
+          x.bKg += kg; x.bAmt += amt; x.a += amt;
+        } else {
+          x[r.s] += r.l; x.a += r.l * r.r;
+        }
+      });
+      const dk = Object.keys(dy).sort(); let tm = 0, te = 0, tbKg = 0, tbAmt = 0, ta = 0;
+      dk.forEach(k => { tm += dy[k].m; te += dy[k].e; tbKg += dy[k].bKg; tbAmt += dy[k].bAmt; ta += dy[k].a; });
       const z = n => n ? f(n) : '-';
-      o += `<div class="card"><h2>${esc(ttl)}</h2>${ph ? `<div class="m">📞 ${esc(ph)}</div>` : ''}<div class="m">All time: ${f(su(al, 'l'))} L · ${rs(am(al))}</div>${idx >= 0 ? `<button style="margin-top:8px" onclick="${T.k === 'f' ? 'ef' : 'ec'}(${idx})">✎ Edit Details</button>` : ''}</div>
+      o += `<div class="card"><h2>${esc(ttl)}</h2>${ph ? `<div class="m">📞 ${esc(ph)}</div>` : ''}<div class="m">Period: ${dm(P1)}–${dm(P2)} · Total: <b>${rs(ta)}</b></div><div class="row no-print" style="margin-top:8px"><button class="p" onclick="window.print()">Print / Share PDF</button>${idx >= 0 ? `<button onclick="${T.k === 'f' ? 'ef' : 'ec'}(${idx})">✎ Edit</button>` : ''}</div></div>
       <div class="card">${per()}</div>
-      <div class="card"><div class="row" style="margin:0"><div><div class="m">Morning</div><div class="big">${f(tm)} L</div></div><div><div class="m">Evening</div><div class="big">${f(te)} L</div></div><div><div class="m">Amount</div><div class="big ok">${rs(ta)}</div></div></div></div>
-      <div class="card"><table><tr><th>Date</th><th>Morn L</th><th>Eve L</th><th>Total L</th><th>₹</th></tr>${dk.map(k => { const x = dy[k]; return `<tr><td>${dm(k)}</td><td>${z(x.m)}</td><td>${z(x.e)}</td><td><b>${f(x.m + x.e)}</b></td><td>${rs(x.a)}</td></tr>`; }).join('')}<tr><td><b>Total</b></td><td><b>${f(tm)}</b></td><td><b>${f(te)}</b></td><td><b>${f(tm + te)}</b></td><td><b>${rs(ta)}</b></td></tr></table></div>
+      <div class="card"><div class="row" style="margin:0"><div><div class="m">Morning</div><div class="big">${f(tm)} L</div></div><div><div class="m">Evening</div><div class="big">${f(te)} L</div></div><div><div class="m">Butter</div><div class="big">${f(tbKg)} kg</div><div class="m">${rs(tbAmt)}</div></div></div></div>
+      <div class="card"><table><tr><th>Date</th><th>Morn L</th><th>Eve L</th><th>Butter</th><th>₹</th></tr>${dk.map(k => { const x = dy[k]; return `<tr><td>${dm(k)}</td><td>${z(x.m)}</td><td>${z(x.e)}</td><td>${x.bKg ? f(x.bKg) + 'kg' : '-'}</td><td><b>${rs(x.a)}</b></td></tr>`; }).join('')}<tr><td><b>Total</b></td><td><b>${f(tm)}</b></td><td><b>${f(te)}</b></td><td><b>${f(tbKg)}kg</b></td><td><b>${rs(ta)}</b></td></tr></table></div>
       <div class="card"><h2>Entries</h2>${list(pr.slice().sort((a, b) => a.d < b.d ? 1 : -1))}</div>`;
     }
   }
-
   if (V === 'editrec') {
     const r = S.log.find(x => x.i === EI); if (!r) { go(PV); return; }
     let fs = '';
