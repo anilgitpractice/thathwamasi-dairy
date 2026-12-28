@@ -53,15 +53,15 @@ body{max-width:560px;margin:0 auto;padding:env(safe-area-inset-top,8px) 12px cal
 
 #splashScreen{
   position:fixed;inset:0;z-index:99999;
-  background:radial-gradient(circle at 50% 35%, #163022 0%, #0e1410 75%);
-  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
-  padding:24px;text-align:center;transition:opacity .35s ease;
+  background:#0a1f1c;
+  display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:10px;
+  padding:0 16px calc(env(safe-area-inset-bottom,16px) + 28px);text-align:center;transition:opacity .35s ease;
+  overflow:hidden;
 }
 #splashScreen.hide{opacity:0;pointer-events:none}
 .splash-box{
-  width:118px;height:118px;border-radius:28px;background:#fdfbf2;
-  display:flex;align-items:center;justify-content:center;
-  border:2px solid var(--ac);box-shadow:0 12px 32px rgba(0,0,0,.45);
+  position:absolute;inset:0;width:100vw;height:100vh;border-radius:0;background:transparent;
+  display:flex;align-items:center;justify-content:center;border:none;box-shadow:none;z-index:-1;
 }
 .splash-title{font-size:24px;font-weight:800;color:#f0f5f1;letter-spacing:-.3px}
 .splash-sub{font-size:13px;color:#93a397}
@@ -182,7 +182,8 @@ th{color:var(--mut);font-size:11.5px;font-weight:700}
     </svg>
   </div>
   <div class="splash-title">Thathwamasi Dairy</div>
-  <button class="splash-skip" onclick="dismissSplash()">Skip →</button>
+  <div class="splash-sub">Srinivasa Govindha · Sri Venkateswara Govindha</div>
+  <button class="splash-skip" onclick="dismissSplash()">Start →</button>
 </div>
 
 <header class="topbar">
