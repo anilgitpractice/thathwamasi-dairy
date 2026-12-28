@@ -172,8 +172,9 @@ th{color:var(--mut);font-size:11.5px;font-weight:700}
 <body>
 
 <div id="splashScreen" aria-hidden="true">
-  <div class="splash-box">
-    <svg viewBox="0 0 100 100" width="84" height="84" xmlns="http://www.w3.org/2000/svg">
+  <div class="splash-box" style="overflow:hidden;padding:0">
+    <img id="splashImg" src="./splash.png?v=1" alt="Thathwamasi Dairy" style="width:100%;height:100%;object-fit:cover;display:block" onerror="this.style.display='none';document.getElementById('splashSvgFallback').style.display='block';">
+    <svg id="splashSvgFallback" style="display:none" viewBox="0 0 100 100" width="84" height="84" xmlns="http://www.w3.org/2000/svg">
       <path d="M50 8 C50 8 20 44 20 62 C20 79 33 92 50 92 C67 92 80 79 80 62 C80 44 50 8 50 8 Z" fill="#5cb8f6"/>
       <path d="M49 26 C40 42 30 56 30 68 C30 78 38 86 49 86 C42 81 38 74 38 66 C38 54 44 40 49 26 Z" fill="#fdfbf2"/>
       <path d="M24 72 C36 90 66 94 84 68 C86 54 80 42 74 38 C76 58 62 78 24 72 Z" fill="#113825"/>
@@ -1707,7 +1708,7 @@ function render() {
       const totPay = payAmt + butterCostAmt;
       const noMilkAmt = noMilkL * nmRate;
       const totSales = milkAmt + bulkAmt + creamAmt + smAmt + butterSaleAmt;
-      const netPL = totSales - totPay - noMilkAmt;
+      const netPL = totSales - totPay;
       return {
         b: su(B, 'l'), pay: payAmt, totPay,
         n: s ? reqBy(s).tot : (reqBy('m').tot + reqBy('e').tot),
@@ -1731,8 +1732,8 @@ function render() {
         <div class="card bad-b" style="margin:0;padding:10px"><div class="m">Total Payments</div><div class="big no">${rs(d.totPay)}</div></div>
       </div>
       <div class="card ${d.netPL >= 0 ? 'ok-b' : 'bad-b'}" style="margin:0 0 10px;padding:10px;display:flex;justify-content:space-between;align-items:center">
-        <div><div class="m">No Milk Loss (${f(d.noMilkL)} L × ₹${nmRate})</div><b class="no">${rs(d.noMilkAmt)}</b></div>
-        <div style="text-align:right"><div class="m">Day Result</div><b style="font-size:16px">${plBadge(d.netPL)}</b></div>
+        <div class="m">Day Result (Sales − Payments)</div>
+        <b style="font-size:16px">${plBadge(d.netPL)}</b>
       </div>
       <table>
         <tr><th></th><th>Morn</th><th>Eve</th><th>Day</th></tr>
@@ -1751,16 +1752,7 @@ function render() {
         ${rw('Butter Sales ₹', 'butterSaleAmt', rs, 'ok')}
         <tr style="background:var(--ac2)"><td><b>Total Sales ₹</b></td><td class="ok"><b>${rs(m.totSales)}</b></td><td class="ok"><b>${rs(e.totSales)}</b></td><td class="ok"><b>${rs(d.totSales)}</b></td></tr>
       </table>
-      <div class="card ${d.netPL >= 0 ? 'ok-b' : 'bad-b'}" style="margin:10px 0 0;padding:10px 12px">
-        <div class="m">Day-wise Loss (Session split)</div>
-        <div style="font-size:13.5px;margin-top:4px">
-          Morning Loss: <b class="no">${rs(m.noMilkAmt)}</b> · Evening Loss: <b class="no">${rs(e.noMilkAmt)}</b> · Total Loss: <b class="no">${rs(d.noMilkAmt)}</b>
-        </div>
-        <div style="margin-top:6px;padding-top:6px;border-top:1px solid var(--bd);display:flex;justify-content:space-between;align-items:center">
-          <b>Day Result</b>
-          <b style="font-size:16px">${plBadge(d.netPL)}</b>
-        </div>
-      </div>
+
     </div>
     <div class="card"><h2>Backup &amp; Export</h2><div class="row"><button class="p" onclick="bkp()">WhatsApp Backup</button><button onclick="expCSV()">Full Day CSV</button></div><div class="row"><button onclick="bk()">Show JSON</button><button onclick="rst()">Restore JSON</button></div><textarea id="bt" placeholder="Paste backup JSON here to restore..."></textarea></div>
     <div class="card bad-b"><h2>Clear / Reset Data</h2><div class="m" style="margin-bottom:8px">Remove restored or test data from this device and reset to clean seed records.</div><button class="d" onclick="clearRestoredOrAll()">${confirmResetAll ? 'Tap again to confirm clear & reset' : 'Clear Restored / Reset Data'}</button></div>`;
