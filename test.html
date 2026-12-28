@@ -243,6 +243,8 @@ const def = () => ({
   butterSellRate: 650,
   noMilkRate: 55,
   paid: {},
+  adv: {},
+  paidAmt: {},
   lb: '',
   theme: 'dark'
 });
@@ -288,6 +290,8 @@ function load(j) {
   if (!S.rt) S.rt = { m: S.customers.filter(c => +c.m > 0).map(c => c.i), e: S.customers.filter(c => +c.e > 0).map(c => c.i) };
   if (!S.estReq || typeof S.estReq !== 'object') S.estReq = {};
   if (!S.noMilkOv || typeof S.noMilkOv !== 'object') S.noMilkOv = {};
+  if (!S.adv || typeof S.adv !== 'object') S.adv = {};
+  if (!S.paidAmt || typeof S.paidAmt !== 'object') S.paidAmt = {};
   if (!Array.isArray(S.bb) || !S.bb.length) S.bb = [{ id: 'B001', name: 'Bulk Buyer' }];
   else S.bb = [{ id: 'B001', name: S.bb[0].name || 'Bulk Buyer' }];
   if (!S.brate || S.brate === 50) S.brate = 58;
@@ -887,9 +891,9 @@ function bills() {
       g[k].l += r.l; g[k].a += r.l * r.r;
     });
     const bsPay = a.filter(r => r.t === 'butter_sell').reduce((x, r) => x + (+r.q || 0) * (+r.buyR || S.butterRate || 550), 0);
-    const crPay = a.filter(r => r.t === 'cream').reduce((x, r) => x + creamCalc(r).payable, 0);
-    if (bsPay + crPay > 0) {
-      g['CC_PAY'] = { t: { k: 'cc', id: 'pay' }, n: CREAM_CENTRE_NAME + ' (Butter Pay)', l: 0, rl: 0, sl: 0, a: bsPay + crPay };
+    const ccPayAmt = bsPay > 0 ? bsPay : a.filter(r => r.t === 'cream').reduce((x, r) => x + creamCalc(r).payable, 0);
+    if (ccPayAmt > 0) {
+      g['CC_PAY'] = { t: { k: 'cc', id: 'pay' }, n: CREAM_CENTRE_NAME + ' (Butter Pay)', l: 0, rl: 0, sl: 0, a: ccPayAmt };
     }
   } else {
     a.filter(r => r.t === 'sell' || r.t === 'bulk').forEach(r => {
@@ -1554,9 +1558,17 @@ function render() {
       <div class="card">
         <h2><span>Farmers Collection Details (${fRows.length})</span></h2>
         <table>
-          <tr><th>Farmer</th><th>Morn L</th><th>Eve L</th><th>Total L</th><th>Pay ₹</th></tr>
-          ${fRows.map(x => `<tr><td>${esc(x.id)} ${esc(x.name)}</td><td>${f(x.mL)}</td><td>${f(x.eL)}</td><td><b>${f(x.mL + x.eL)}</b></td><td class="no"><b>${rs(x.amt)}</b></td></tr>`).join('') || '<tr><td colspan="5" class="m">No farmer records</td></tr>'}
-          <tr style="background:var(--card2)"><td><b>Total</b></td><td><b>${f(fRows.reduce((s,x)=>s+x.mL,0))}</b></td><td><b>${f(fRows.reduce((s,x)=>s+x.eL,0))}</b></td><td><b>${f(totFL)}</b></td><td class="no"><b>${rs(totFAmt)}</b></td></tr>
+          <tr><th>Farmer</th><th>Morn L</th><th>Eve L</th><th>Rate</th><th>Total L</th><th>Pay ₹</th><th>Adv</th><th>Paid</th><th>Bal</th></tr>
+          ${fRows.map(x => {
+            const totL = x.mL + x.eL;
+            const rate = totL > 0 ? Math.round(x.amt / totL) : S.rate;
+            const adv = +(S.adv['f_' + x.id] || 0);
+            const paidV = +(S.paidAmt['f_' + x.id] || 0);
+            const bal = Math.max(0, x.amt - adv - paidV);
+            return `<tr style="cursor:pointer" onclick="openDet({k:'f',id:'${esc(x.id)}'})"><td>${esc(x.id)} ${esc(x.name)}</td><td>${f(x.mL)}</td><td>${f(x.eL)}</td><td>₹${rate}</td><td><b>${f(totL)}</b></td><td class="no"><b>${rs(x.amt)}</b></td><td>${rs(adv)}</td><td class="ok">${rs(paidV)}</td><td class="${bal>0?'no':'ok'}"><b>${rs(bal)}</b></td></tr>`;
+          }).join('') || '<tr><td colspan="9" class="m">No farmer records</td></tr>'}
+          <tr style="background:var(--card2)"><td><b>Farmers Total</b></td><td><b>${f(fRows.reduce((s,x)=>s+x.mL,0))}</b></td><td><b>${f(fRows.reduce((s,x)=>s+x.eL,0))}</b></td><td>-</td><td><b>${f(totFL)}</b></td><td class="no"><b>${rs(totFAmt)}</b></td><td colspan="3"></td></tr>
+          <tr style="background:var(--warn-bg);cursor:pointer" onclick="openDet({k:'cc',id:'pay'})"><td><b class="warn">${CREAM_CENTRE_NAME} (Pay)</b></td><td>-</td><td>-</td><td>-</td><td><b>${f(crBp)} kg</b></td><td class="no"><b>${rs(crPay)}</b></td><td colspan="3"><span class="m">Recv ${rs(crRecv)}</span></td></tr>
         </table>
       </div>`;
     } else {
@@ -1569,9 +1581,17 @@ function render() {
       <div class="card">
         <h2><span>Customers Sales Details (${cRows.length})</span></h2>
         <table>
-          <tr><th>Customer</th><th>Morn L</th><th>Eve L</th><th>Butter kg</th><th>Total ₹</th></tr>
-          ${cRows.map(x => `<tr><td>${x.cid ? '#' + esc(x.cid) + ' ' : ''}${esc(x.name)}</td><td>${f(x.mL)}</td><td>${f(x.eL)}</td><td>${x.bKg ? '<b>' + f(x.bKg) + '</b>' : '-'}</td><td class="ok"><b>${rs(x.amt)}</b></td></tr>`).join('') || '<tr><td colspan="5" class="m">No customer sales</td></tr>'}
-          <tr style="background:var(--card2)"><td><b>Total</b></td><td><b>${f(cRows.reduce((s,x)=>s+x.mL,0))}</b></td><td><b>${f(cRows.reduce((s,x)=>s+x.eL,0))}</b></td><td><b>${f(totCBKg)}</b></td><td class="ok"><b>${rs(totCAmt)}</b></td></tr>
+          <tr><th>Customer</th><th>Morn L</th><th>Eve L</th><th>Type</th><th>Total L</th><th>Butter</th><th>Adv</th><th>Status</th><th>Pending</th></tr>
+          ${cRows.map(x => {
+            const totL = x.mL + x.eL;
+            const cKey = x.cid || x.name;
+            const adv = +(S.adv['c_' + cKey] || 0);
+            const paidV = +(S.paidAmt['c_' + cKey] || 0);
+            const pend = Math.max(0, x.amt - adv - paidV);
+            const typLbl = x.mL > 0 && x.eL > 0 ? 'R/S' : (x.eL > 0 ? 'Spec' : 'Reg');
+            return `<tr><td>${x.cid ? '#' + esc(x.cid) + ' ' : ''}${esc(x.name)}</td><td>${f(x.mL)}</td><td>${f(x.eL)}</td><td>${typLbl}</td><td><b>${f(totL)}</b></td><td>${x.bKg ? f(x.bKg)+'kg' : '-'}</td><td>${rs(adv)}</td><td class="${pend>0?'warn':'ok'}">${pend>0?'Pend':'Recv'}</td><td class="${pend>0?'no':'ok'}"><b>${rs(pend)}</b></td></tr>`;
+          }).join('') || '<tr><td colspan="9" class="m">No customer sales</td></tr>'}
+          <tr style="background:var(--card2)"><td><b>Total</b></td><td><b>${f(cRows.reduce((s,x)=>s+x.mL,0))}</b></td><td><b>${f(cRows.reduce((s,x)=>s+x.eL,0))}</b></td><td>-</td><td><b>${f(totCL)}</b></td><td><b>${f(totCBKg)} kg</b></td><td colspan="2"></td><td class="ok"><b>${rs(totCAmt)}</b></td></tr>
         </table>
       </div>`;
     }
@@ -1674,16 +1694,18 @@ function render() {
       const milkAmt = am(Sells);
       const bulkAmt = am(Bulks);
       const butterSaleAmt = ButterSells.reduce((x, r) => x + (+r.q || 0) * (+r.r || S.butterSellRate || 650), 0);
+      const collectedButterKg = ButterSells.reduce((x, r) => x + (+r.q || 0), 0);
       const butterCostAmt = ButterSells.reduce((x, r) => x + (+r.q || 0) * (+r.buyR || S.butterRate || 550), 0);
-      let creamAmt = 0, smAmt = 0, creamButterPay = 0;
+      const regMilkAmt = am(Sells.filter(r => (r.y || ty(ca(r.c) || {}, s)) === 'r'));
+      const specMilkAmt = am(Sells.filter(r => (r.y || ty(ca(r.c) || {}, s)) === 's'));
+      let creamAmt = 0, smAmt = 0;
       C.forEach(r => {
         const cc = creamCalc(r);
         creamAmt += (+r.cw || 0) * cc.crR;
         smAmt += (+r.sm || 0) * cc.smR;
-        creamButterPay += cc.payable;
       });
       const payAmt = am(B);
-      const totPay = payAmt + butterCostAmt + creamButterPay;
+      const totPay = payAmt + butterCostAmt;
       const noMilkAmt = noMilkL * nmRate;
       const totSales = milkAmt + bulkAmt + creamAmt + smAmt + butterSaleAmt;
       const netPL = totSales - totPay - noMilkAmt;
@@ -1691,7 +1713,7 @@ function render() {
         b: su(B, 'l'), pay: payAmt, totPay,
         n: s ? reqBy(s).tot : (reqBy('m').tot + reqBy('e').tot),
         s: su(Sells, 'l') + su(Bulks, 'l'),
-        milkAmt, bulkAmt, creamAmt, smAmt, butterSaleAmt, butterCostAmt, creamButterPay, totSales,
+        milkAmt, regMilkAmt, specMilkAmt, bulkAmt, creamAmt, smAmt, butterSaleAmt, collectedButterKg, butterCostAmt, totSales,
         noMilkL, noMilkAmt, netPL,
         cw: su(C, 'cw'), sm: su(C, 'sm'), bk: su(C, 'bp')
       };
@@ -1719,9 +1741,10 @@ function render() {
         ${rw('Required L', 'n', f)}
         ${rw('Sold L', 's', f)}
         ${rw('Pay farmers', 'pay', rs, 'no')}
-        ${rw('Butter Sale Cost ₹', 'butterCostAmt', rs, 'no')}
-        ${rw('Cream Centre Butter ₹', 'creamButterPay', rs, 'no')}
+        ${rw('Collected Butter Cost ₹', 'butterCostAmt', rs, 'no')}
         <tr style="background:var(--bad-bg)"><td><b>Total Payments ₹</b></td><td class="no"><b>${rs(m.totPay)}</b></td><td class="no"><b>${rs(e.totPay)}</b></td><td class="no"><b>${rs(d.totPay)}</b></td></tr>
+        ${rw('Regular Milk Sales ₹', 'regMilkAmt', rs, 'ok')}
+        ${rw('Special Milk Sales ₹', 'specMilkAmt', rs, 'ok')}
         ${rw('Milk Sales ₹', 'milkAmt', rs, 'ok')}
         ${rw('Bulk Sales ₹', 'bulkAmt', rs, 'ok')}
         ${rw('Cream Sales ₹', 'creamAmt', rs, 'ok')}
@@ -1775,11 +1798,14 @@ function render() {
             rows.push(`<tr><td>${dm(r.d)} ${SN[r.s][0]}</td><td>Cream Butter</td><td>${f(r.bp)} kg</td><td>₹${cc.bpR}</td><td class="no"><b>${rs(amt)}</b></td></tr>`);
           }
         });
-        bsList.forEach(r => {
-          const kg = +r.q || 0, br = +r.buyR || S.butterRate || 550, amt = kg * br;
-          totPay += amt;
-          rows.push(`<tr><td>${dm(r.d)} ${SN[r.s][0]}</td><td>Order Butter</td><td>${f(kg)} kg</td><td>₹${br}</td><td class="no"><b>${rs(amt)}</b></td></tr>`);
-        });
+        if (bsList.length > 0) {
+          totPay = 0; rows.length = 0;
+          bsList.forEach(r => {
+            const kg = +r.q || 0, br = +r.buyR || S.butterRate || 550, amt = kg * br;
+            totPay += amt;
+            rows.push(`<tr><td>${dm(r.d)} ${SN[r.s][0]}</td><td>Collected Butter</td><td>${f(kg)} kg</td><td>₹${br}</td><td class="no"><b>${rs(amt)}</b></td></tr>`);
+          });
+        }
         o += `<div class="card bad-b"><h2>${CREAM_CENTRE_NAME} — Pay</h2><div class="m">Period: ${dm(P1)}–${dm(P2)}</div><div class="big no" style="margin-top:6px">Total Payable: ${rs(totPay)}</div></div>
         <div class="card"><table><tr><th>Date</th><th>Item</th><th>Qty</th><th>Rate</th><th>Pay ₹</th></tr>${rows.join('') || '<tr><td colspan="5" class="m">No payable records</td></tr>'}</table></div>`;
       } else {
