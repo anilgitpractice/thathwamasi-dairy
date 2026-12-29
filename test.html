@@ -778,6 +778,11 @@ function nomilk(i) {
 
 function mvRt(f2, t2) { const a = S.rt[sess], [x] = a.splice(f2, 1); a.splice(t2, 0, x); save(); }
 function dupC(n, ix) { return S.customers.some((x, j) => j !== ix && x.n.trim().toLowerCase() === n.toLowerCase()); }
+function dupCid(cid, ix) {
+  const v = String(cid || '').trim().toLowerCase();
+  if (!v) return false;
+  return S.customers.some((x, j) => j !== ix && String(x.cid || '').trim().toLowerCase() === v);
+}
 function radd(i) { const c = ca(i); S.rt[sess].push(i); if (!(c[sess] > 0)) c[sess] = 1; save(); render(); }
 function rmv(i) { S.rt[sess] = S.rt[sess].filter(x => x !== i); save(); render(); }
 function rmo(ix, d) { const a = S.rt[sess], j = ix + d; if (j < 0 || j >= a.length) return; [a[ix], a[j]] = [a[j], a[ix]]; save(); render(); }
@@ -847,6 +852,7 @@ function delF() {
 function addC() {
   const n = $('cn').value.trim(); if (!n) return;
   if (dupC(n, -1)) { toast('Customer already exists', true); return; }
+  if (dupCid(cid, -1)) { toast('Customer ID ' + cid + ' already exists', true); return; }
   const cid = ($('cid_in').value.trim() || nextC());
   const c = { i: Math.max(Date.now(), ...S.customers.map(x => x.i + 1)), cid, n, phone: $('cp').value.trim(), m: num('cm') || 0, e: num('ce') || 0, mt: $('mt').value, et: $('et').value, pf: '', pt: '' };
   S.customers.push(c); sync(c); save(); toast('Customer #' + cid + ' added'); go('customers');
