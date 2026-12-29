@@ -852,8 +852,8 @@ function delF() {
 function addC() {
   const n = $('cn').value.trim(); if (!n) return;
   if (dupC(n, -1)) { toast('Customer already exists', true); return; }
-  if (dupCid(cid, -1)) { toast('Customer ID ' + cid + ' already exists', true); return; }
   const cid = ($('cid_in').value.trim() || nextC());
+  if (dupCid(cid, -1)) { toast('Customer ID ' + cid + ' already exists', true); return; }
   const c = { i: Math.max(Date.now(), ...S.customers.map(x => x.i + 1)), cid, n, phone: $('cp').value.trim(), m: num('cm') || 0, e: num('ce') || 0, mt: $('mt').value, et: $('et').value, pf: '', pt: '' };
   S.customers.push(c); sync(c); save(); toast('Customer #' + cid + ' added'); go('customers');
 }
@@ -864,7 +864,6 @@ function saveC() {
   const newCid = ($('cid_in').value.trim() || c.cid || nextC());
   if (dupCid(newCid, EF)) { toast('Customer ID ' + newCid + ' already exists', true); return; }
   c.cid = newCid;
-  c.cid = $('cid_in').value.trim() || c.cid || nextC();
   c.n = n; c.phone = $('cp').value.trim(); c.m = num('cm') || 0; c.e = num('ce') || 0;
   c.mt = $('mt').value; c.et = $('et').value;
   c.pf = $('pf').value; c.pt = $('pt').value || c.pf;
