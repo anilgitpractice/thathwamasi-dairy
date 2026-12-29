@@ -861,6 +861,9 @@ function ec(ix) { EF = ix; go('editc'); }
 function saveC() {
   const c = S.customers[EF], n = $('cn').value.trim(); if (!n) return;
   if (dupC(n, EF)) { toast('Customer already exists', true); return; }
+  const newCid = ($('cid_in').value.trim() || c.cid || nextC());
+  if (dupCid(newCid, EF)) { toast('Customer ID ' + newCid + ' already exists', true); return; }
+  c.cid = newCid;
   c.cid = $('cid_in').value.trim() || c.cid || nextC();
   c.n = n; c.phone = $('cp').value.trim(); c.m = num('cm') || 0; c.e = num('ce') || 0;
   c.mt = $('mt').value; c.et = $('et').value;
