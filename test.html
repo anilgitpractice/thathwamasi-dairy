@@ -181,8 +181,8 @@ th{color:var(--mut);font-size:11.5px;font-weight:700}
       <path d="M40 82 C54 78 68 68 75 50" stroke="#fdfbf2" stroke-width="3" fill="none" stroke-linecap="round"/>
     </svg>
   </div>
-  <div class="splash-title"></div>
-  
+  <div class="splash-title">Thathwamasi Dairy</div>
+  <div class="splash-sub">Srinivasa Govindha · Sri Venkateswara Govindha</div>
   <button class="splash-skip" onclick="dismissSplash()">Start →</button>
 </div>
 
@@ -269,7 +269,7 @@ function dismissSplash() {
   spEl.classList.add('hide');
   setTimeout(() => { spEl.style.display = 'none'; }, 360);
 }
-setTimeout(dismissSplash, 15000);
+setTimeout(dismissSplash, 5000);
 
 function migrateCustomers() {
   let mx = 0;
@@ -731,13 +731,26 @@ function addOnDemand() {
 
 function setSellType(i, t) { sellTypeOv[i + '_' + sess] = t; render(); }
 function curSellType(c, s) { return sellTypeOv[c.i + '_' + s] || ty(c, s); }
-function savePauseInline(i) {
+function savePauseInline(i, deliverToday) {
   const c = ca(i); if (!c) return;
   const pf = ($('pf_' + i)?.value || '').trim();
-  const pt = ($('pt_' + i)?.value || pf).trim();
+  const daysVal = parseInt($('pd_' + i)?.value || '', 10);
+  let pt = ($('pt_' + i)?.value || pf).trim();
   if (!pf) { toast('Select "From" date', true); return; }
-  c.pf = pf; c.pt = pt >= pf ? pt : pf; save();
-  toast('Paused #' + (c.cid || '') + ' till ' + dm(c.pt));
+  if (daysVal > 0) {
+    pt = shiftDays(pf, daysVal - 1);
+  }
+  c.pf = pf; c.pt = pt >= pf ? pt : pf;
+  if (deliverToday && !R('sell', sess).some(r => r.c === i)) {
+    const t = curSellType(c, sess);
+    const rate = t === 's' ? S.sr : S.rr;
+    add({ t: 'sell', c: i, l: +c[sess] || 0, r: rate, y: t });
+    save();
+    toast('Delivered today & paused #' + (c.cid || '') + ' (' + dm(c.pf) + '–' + dm(c.pt) + ')');
+  } else {
+    save();
+    toast('Paused #' + (c.cid || '') + ' till ' + dm(c.pt));
+  }
   render();
 }
 function clearPause(i) {
@@ -1273,14 +1286,16 @@ function render() {
             <div class="row" style="margin:0"><div style="flex:3">${stpr('q' + c.i, c[sess], 0.5)}</div><button class="p" onclick="sell(${c.i})">Save</button></div>
           </div>
           <div id="pz${c.i}" style="display:none;margin-top:8px;padding:10px;border:1px solid var(--bd);border-radius:12px;background:var(--card2)">
-            <div class="m" style="margin-bottom:6px"><b>Pause delivery (No milk dates)</b></div>
+            <div class="m" style="margin-bottom:6px"><b>Pause delivery (Next days / Dates)</b></div>
             <div class="row" style="margin-bottom:6px">
-              <div><label>From</label><input type="date" id="pf_${c.i}" value="${c.pf || D()}"></div>
-              <div><label>Till</label><input type="date" id="pt_${c.i}" value="${c.pt || D()}"></div>
+              <div><label>From</label><input type="date" id="pf_${c.i}" value="${c.pf || shiftDays(D(), 1)}"></div>
+              <div><label>Days</label><input type="number" min="1" id="pd_${c.i}" placeholder="e.g. 3" oninput="const fEl=$('pf_${c.i}'),tEl=$('pt_${c.i}');const d=parseInt(this.value,10);if(fEl&&tEl&&d>0)tEl.value=shiftDays(fEl.value,d-1)"></div>
+              <div><label>Till</label><input type="date" id="pt_${c.i}" value="${c.pt || shiftDays(D(), 3)}"></div>
             </div>
             <div class="row" style="margin:0">
-              <button class="p" onclick="savePauseInline(${c.i})">Save Pause</button>
-              ${c.pf ? `<button class="x" onclick="clearPause(${c.i})">Clear Pause</button>` : ''}
+              <button class="p" onclick="savePauseInline(${c.i},true)">Deliver &amp; Save Pause</button>
+              <button onclick="savePauseInline(${c.i},false)">Save Pause Only</button>
+              ${c.pf ? `<button class="x" onclick="clearPause(${c.i})">Clear</button>` : ''}
             </div>
           </div>
         </div>`;
@@ -1695,8 +1710,12 @@ function render() {
       const milkAmt = am(Sells);
       const bulkAmt = am(Bulks);
       const butterSaleAmt = ButterSells.reduce((x, r) => x + (+r.q || 0) * (+r.r || S.butterSellRate || 650), 0);
-      const collectedButterKg = ButterSells.reduce((x, r) => x + (+r.q || 0), 0);
-      const butterCostAmt = ButterSells.reduce((x, r) => x + (+r.q || 0) * (+r.buyR || S.butterRate || 550), 0);
+      const creamButterKg = su(C, 'bp');
+      const creamButterCost = C.reduce((x, r) => x + creamCalc(r).payable, 0);
+      const saleButterKg = ButterSells.reduce((x, r) => x + (+r.q || 0), 0);
+      const saleButterCost = ButterSells.reduce((x, r) => x + (+r.q || 0) * (+r.buyR || S.butterRate || 550), 0);
+      const collectedButterKg = creamButterKg || saleButterKg;
+      const butterCostAmt = creamButterCost || saleButterCost;
       const regMilkAmt = am(Sells.filter(r => (r.y || ty(ca(r.c) || {}, s)) === 'r'));
       const specMilkAmt = am(Sells.filter(r => (r.y || ty(ca(r.c) || {}, s)) === 's'));
       let creamAmt = 0, smAmt = 0;
