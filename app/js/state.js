@@ -27,6 +27,14 @@ export const def = () => ({
 });
 
 export let S = def();
+rr: 70,
+  sr: 80,
+  stdRate: 60,        // Standard milk (On-Demand ₹60/L)
+  brate: 58,
+  // ...
+  paidAmt: {},
+  expenses: [],       // Separate expenses: [{ i, d, s, cat, note, amt }]
+  lb: "",
 let onPushCloud = null;
 
 export function setCloudPushHook(fn) {
