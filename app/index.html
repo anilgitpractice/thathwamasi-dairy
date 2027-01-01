@@ -1,1 +1,105 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <title>Thathwamasi Dairy v2</title>
+  <meta name="description" content="Modular v2 PWA for Thathwamasi Dairy.">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0e1410">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="./manifest.webmanifest?v=2">
+  <link rel="apple-touch-icon" href="../icon-192.png?v=2">
+  <link rel="stylesheet" href="./css/styles.css?v=2">
+</head>
+<body>
 
+<div id="splashScreen" aria-hidden="true">
+  <div class="splash-box" style="overflow:hidden;padding:0">
+    <img id="splashImg" src="../splash.png?v=2" alt="Thathwamasi Dairy"
+      style="width:100%;height:100%;object-fit:cover;display:block"
+      onerror="this.style.display='none';document.getElementById('splashSvgFallback').style.display='block';">
+    <svg id="splashSvgFallback" style="display:none" viewBox="0 0 100 100" width="84" height="84" xmlns="http://www.w3.org/2000/svg">
+      <path d="M50 8 C50 8 20 44 20 62 C20 79 33 92 50 92 C67 92 80 79 80 62 C80 44 50 8 50 8 Z" fill="#5cb8f6"/>
+      <path d="M49 26 C40 42 30 56 30 68 C30 78 38 86 49 86 C42 81 38 74 38 66 C38 54 44 40 49 26 Z" fill="#fdfbf2"/>
+      <path d="M24 72 C36 90 66 94 84 68 C86 54 80 42 74 38 C76 58 62 78 24 72 Z" fill="#113825"/>
+      <path d="M40 82 C54 78 68 68 75 50" stroke="#fdfbf2" stroke-width="3" fill="none" stroke-linecap="round"/>
+    </svg>
+  </div>
+  <div class="splash-title">Thathwamasi Dairy</div>
+  <div class="splash-sub">Srinivasa Govindha · Sri Venkateswara Govindha</div>
+  <button class="splash-skip" onclick="dismissSplash()">Start →</button>
+</div>
+
+<header class="topbar">
+  <div class="brand">
+    <button id="backBtn" class="back-btn" style="display:none" aria-label="Back" onclick="goBack()">←</button>
+    <div id="brandLogo" class="brand-logo" aria-hidden="true">
+      <img src="../icon-192.png?v=2" alt="Thathwamasi Dairy"
+        style="width:32px;height:32px;object-fit:contain;border-radius:8px;display:block">
+    </div>
+    <div id="hdrTitle" class="brand-title">Thathwamasi Dairy v2</div>
+  </div>
+  <button class="icon-btn" id="themeBtn" title="Toggle Light/Dark Theme" aria-label="Toggle Theme" onclick="toggleTheme()">☀️</button>
+</header>
+
+<div class="ctrl-bar">
+  <input type="date" id="dt" aria-label="Date">
+  <button class="sess-btn" id="sM" onclick="setSess('m')"><span class="si">☀️</span><span>Morning</span></button>
+  <button class="sess-btn" id="sE" onclick="setSess('e')"><span class="si">🌙</span><span>Evening</span></button>
+</div>
+
+<main id="v"></main>
+
+<nav class="bnav" aria-label="Primary Navigation">
+  <button id="n_home" onclick="v2Go('home')"><span class="ni">🏠</span><span>Home</span></button>
+  <button id="n_farmers" onclick="v2Go('farmers')"><span class="ni">🧑‍🌾</span><span>Farmers</span></button>
+  <button id="n_customers" onclick="v2Go('customers')"><span class="ni">👥</span><span>Customers</span></button>
+  <button id="n_bills" onclick="v2Go('bills')"><span class="ni">🧾</span><span>Bills</span></button>
+  <button id="n_more" onclick="v2Go('more')"><span class="ni">☰</span><span>More</span></button>
+</nav>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+  function dismissSplash() {
+    const sp = document.getElementById("splashScreen");
+    if (!sp) return;
+    sp.classList.add("hide");
+    setTimeout(() => { sp.style.display = "none"; }, 360);
+  }
+  setTimeout(dismissSplash, 3000);
+</script>
+
+<script type="module">
+  import { initLocalState, S } from "./js/state.js";
+  import { initUI, renderUI } from "./js/ui.js";
+  import { initFirebaseSync } from "./js/firebase.js";
+
+  function applyTheme(t) {
+    S.theme = t === "light" ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", S.theme);
+    const btn = document.getElementById("themeBtn");
+    if (btn) btn.textContent = S.theme === "dark" ? "☀️" : "🌙";
+  }
+
+  window.toggleTheme = () => {
+    applyTheme(S.theme === "dark" ? "light" : "dark");
+    try { localStorage.setItem("dairy2_v2", JSON.stringify(S)); } catch (_) {}
+    if (window.pushToCloud) window.pushToCloud();
+  };
+
+  initLocalState();
+  applyTheme(S.theme || "dark");
+  initUI();
+  initFirebaseSync(() => {
+    applyTheme(S.theme || "dark");
+    renderUI();
+  });
+
+  if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+    navigator.serviceWorker.register("./sw.js", { scope: "./" }).catch(() => {});
+  }
+</script>
+</body>
+</html>
