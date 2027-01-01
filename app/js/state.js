@@ -161,6 +161,8 @@ export function loadState(j) {
   if (S.butterRate === undefined || S.butterRate === null) S.butterRate = 550;
   if (S.butterSellRate === undefined || S.butterSellRate === null) S.butterSellRate = 650;
   if (S.noMilkRate === undefined || S.noMilkRate === null || !(S.noMilkRate >= 0)) S.noMilkRate = 55;
+  if (S.stdRate === undefined || S.stdRate === null) S.stdRate = 60;
+  if (!Array.isArray(S.expenses)) S.expenses = [];
   migrateCustomers();
   return S;
 }
